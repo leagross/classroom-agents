@@ -12,6 +12,7 @@ from domain.phases.questions import QueuedQuestion, QuestionsState
 from domain.phases.summary import SummaryState
 from domain.phases.syllabus import SyllabusState
 from domain.state_machine import InvalidStateTransitionError
+from tests.helpers import walk
 
 
 def finish_intake(flow):
@@ -22,13 +23,7 @@ def finish_intake(flow):
 
 
 def finish_syllabus(flow):
-    f = flow.current
-    for s in (
-        SyllabusState.SCOPING, SyllabusState.RESEARCHING_SOURCES, SyllabusState.BUILDING_SYLLABUS,
-        SyllabusState.AWAITING_APPROVAL, SyllabusState.DEFINING_PROJECT,
-        SyllabusState.BUILDING_PRESENTATIONS, SyllabusState.READY,
-    ):
-        f.transition_to(s)
+    walk(flow.current, SyllabusState.READY)
 
 
 class TestCourseFlow:
@@ -92,15 +87,13 @@ class TestSubflowRules:
     def test_rejected_syllabus_goes_back_to_rebuild(self):
         flow = CourseFlow(phase=CoursePhase.SYLLABUS)
         f = flow.current
-        for s in (SyllabusState.SCOPING, SyllabusState.RESEARCHING_SOURCES,
-                  SyllabusState.BUILDING_SYLLABUS, SyllabusState.AWAITING_APPROVAL):
-            f.transition_to(s)
+        walk(f, SyllabusState.AWAITING_APPROVAL)
         f.transition_to(SyllabusState.BUILDING_SYLLABUS)
         assert f.state is SyllabusState.BUILDING_SYLLABUS
 
     def test_syllabus_cannot_skip_research(self):
         flow = CourseFlow(phase=CoursePhase.SYLLABUS)
-        flow.current.transition_to(SyllabusState.SCOPING)
+        walk(flow.current, SyllabusState.SCOPING)
         with pytest.raises(InvalidStateTransitionError):
             flow.current.transition_to(SyllabusState.BUILDING_SYLLABUS)
 

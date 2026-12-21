@@ -4,7 +4,8 @@ syllabus, the course-spanning project, and the per-lesson presentations."""
 from dataclasses import dataclass, field
 from enum import Enum
 
-from domain.state_machine import StateMachine
+from domain.curriculum import CurriculumError, Track
+from domain.state_machine import InvalidStateTransitionError, StateMachine
 
 
 class SyllabusState(Enum):
@@ -20,6 +21,10 @@ class SyllabusState(Enum):
 
 @dataclass
 class SyllabusFlow(StateMachine):
+    """Each step is only left once it produced what the next one needs, so a
+    track can't reach approval without being valid, or be approved without the
+    student saying so. Guards run before the state changes."""
+
     ALLOWED_TRANSITIONS = {
         SyllabusState.UNDERSTANDING_GOAL: {SyllabusState.SCOPING},
         SyllabusState.SCOPING: {SyllabusState.RESEARCHING_SOURCES},
@@ -36,8 +41,57 @@ class SyllabusFlow(StateMachine):
     goal: str = ""
     sub_topics: list = field(default_factory=list)
     prerequisites: list = field(default_factory=list)
+    scope: dict = field(default_factory=dict)  # {"minutes_per_week", "depth", ...} from 2.2
     sources: list = field(default_factory=list)
-    lessons: list = field(default_factory=list)  # [{"title", "summary", "goal", "checkpoint_question"}]
+    sources_unavailable: bool = False  # research ran but found nothing/was blocked; recorded, not hidden
+    track: Track | None = None
+    approved: bool = False
+    project: dict = field(default_factory=dict)  # 2.6: {"title", "stages": [{"unit_id", "task"}]}
+    feedback: str = ""  # the student's reason for rejecting a proposal
 
     def is_done(self) -> bool:
         return self.state is SyllabusState.READY
+
+    def _missing(self, target) -> str | None:
+        """Why `target` can't be entered yet, or None."""
+        S = SyllabusState
+        if target is S.SCOPING and not (self.goal.strip() and self.sub_topics):
+            return "the goal and its sub-topics are not set"
+        if target is S.RESEARCHING_SOURCES and not self.scope:
+            return "the scope (time, depth) is not set"
+        if target is S.BUILDING_SYLLABUS and not (self.sources or self.sources_unavailable):
+            return "no sources found and research not marked unavailable"
+        if target is S.AWAITING_APPROVAL:
+            if self.track is None:
+                return "no track was built"
+            try:
+                self.track.validate()
+            except CurriculumError as e:
+                return f"the track is invalid: {e}"
+        if target is S.DEFINING_PROJECT and not self.approved:
+            return "the student has not approved the track"
+        if target is S.BUILDING_PRESENTATIONS and not self.project:
+            return "the course project is not defined"
+        return None
+
+    def transition_to(self, target):
+        if not self.can_transition(target):
+            return super().transition_to(target)  # raises the standard error
+        why = self._missing(target)
+        if why:
+            raise InvalidStateTransitionError(f"SyllabusFlow: cannot enter {target}: {why}")
+        if self.state is SyllabusState.AWAITING_APPROVAL and target is SyllabusState.BUILDING_SYLLABUS:
+            self.approved = False
+        super().transition_to(target)
+
+    def approve(self) -> None:
+        if self.state is not SyllabusState.AWAITING_APPROVAL:
+            raise InvalidStateTransitionError("SyllabusFlow: nothing to approve in this state")
+        self.approved = True
+
+    def reject(self, feedback: str) -> None:
+        """Send the proposal back to be rebuilt, remembering why."""
+        if self.state is not SyllabusState.AWAITING_APPROVAL:
+            raise InvalidStateTransitionError("SyllabusFlow: nothing to reject in this state")
+        self.feedback = feedback
+        self.transition_to(SyllabusState.BUILDING_SYLLABUS)
