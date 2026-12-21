@@ -97,13 +97,21 @@ def _context(record: TrackRecord, profile, uploads, api_key) -> BuildContext:
                         uploads=uploads or [], profile=profile, api_key=api_key)
 
 
-def draft(goal: str, profile, user_email, sources=None, uploads=None, api_key=None, reviewers=None) -> TrackRecord:
+def clean_topics(topics) -> list:
+    return [t.strip() for t in (topics or []) if isinstance(t, str) and t.strip()][:12]
+
+
+def draft(goal: str, profile, user_email, sources=None, uploads=None, api_key=None, reviewers=None,
+          sub_topics=None, prerequisites=None) -> TrackRecord:
     """2.1 -> 2.5. Raises TrackBuildError if the track can't be made to pass."""
     flow = SyllabusFlow()
     record = TrackRecord(str(uuid.uuid4()), user_email, flow, profile.to_dict())
 
     flow.goal = goal.strip()
-    flow.sub_topics, flow.prerequisites = analyze_goal(flow.goal, profile, api_key)  # 2.1
+    flow.sub_topics = clean_topics(sub_topics)
+    flow.prerequisites = list(prerequisites or [])
+    if not flow.sub_topics:  # the client normally analysed first, to search by sub-topic
+        flow.sub_topics, flow.prerequisites = analyze_goal(flow.goal, profile, api_key)  # 2.1
     flow.transition_to(SyllabusState.SCOPING)
     flow.scope = {"total_minutes": profile.time_budget_minutes, "depth": profile.target_depth}  # 2.2
     flow.transition_to(SyllabusState.RESEARCHING_SOURCES)

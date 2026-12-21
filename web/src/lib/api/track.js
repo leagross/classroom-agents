@@ -16,9 +16,15 @@ async function call(path, options, fallback) {
   return data;
 }
 
-export const draftTrack = (goal, profile, sources = []) =>
+export const analyzeGoal = (goal, profile) =>
+  call("/api/track/analyze", {
+    method: "POST", headers: authHeaders(), body: JSON.stringify({ goal, profile }),
+  }, "ניתוח המטרה נכשל"); // { sub_topics, prerequisites }
+
+export const draftTrack = (goal, profile, { sources = [], sub_topics, prerequisites } = {}) =>
   call("/api/track/draft", {
-    method: "POST", headers: authHeaders(), body: JSON.stringify({ goal, profile, sources }),
+    method: "POST", headers: authHeaders(),
+    body: JSON.stringify({ goal, profile, sources, sub_topics, prerequisites }),
   }, "בניית המסלול נכשלה");
 
 export const getTrack = (id) => call("/api/track/" + id, {}, "המסלול לא נמצא");

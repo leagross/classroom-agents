@@ -310,6 +310,8 @@ class TrackDraftRequest(BaseModel):
     profile: dict | None = None
     sources: list | None = None  # [{"url", "title"}] found by the client's own research
     uploads: list | None = None  # [{"id", "title"}]
+    sub_topics: list | None = None  # from /api/track/analyze, when the client searched by them
+    prerequisites: list | None = None
 
 
 class TrackRejectRequest(BaseModel):
@@ -332,6 +334,18 @@ def _track_error(e: TrackBuildError):
     return HTTPException(status_code=502, detail={"message": str(e), "issues": e.issues})
 
 
+@app.post("/api/track/analyze")
+def analyze_track_goal(req: TrackDraftRequest, x_anthropic_key: str | None = Header(default=None)):
+    """2.1 on its own, so the client can research sources per sub-topic before
+    the track is built."""
+    profile = _require_profile(req.goal, req.profile)
+    try:
+        topics, prerequisites = track_service.analyze_goal(req.goal.strip(), profile, x_anthropic_key)
+    except TrackBuildError as e:
+        raise _track_error(e)
+    return {"sub_topics": topics, "prerequisites": prerequisites}
+
+
 @app.post("/api/track/draft")
 def draft_track(req: TrackDraftRequest, request: Request, x_anthropic_key: str | None = Header(default=None)):
     """Stage 2.1-2.5: build a reviewed track and stop at approval."""
@@ -340,7 +354,8 @@ def draft_track(req: TrackDraftRequest, request: Request, x_anthropic_key: str |
     profile = _require_profile(req.goal, req.profile)
     try:
         record = track_service.draft(req.goal, profile, _user_email(request), sources=req.sources,
-                                     uploads=req.uploads, api_key=x_anthropic_key)
+                                     uploads=req.uploads, api_key=x_anthropic_key,
+                                     sub_topics=req.sub_topics, prerequisites=req.prerequisites)
     except TrackBuildError as e:
         raise _track_error(e)
     return record.to_dict()

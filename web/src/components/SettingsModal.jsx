@@ -1,17 +1,21 @@
 import { useEffect, useState } from "react";
 import { getStoredApiKey, setStoredApiKey, clearStoredApiKey } from "../lib/api/apiKey";
+import { getYoutubeKey, setYoutubeKey, clearYoutubeKey } from "../lib/api/youtubeKey";
 import Modal from "./Modal";
 
 export default function SettingsModal({ open, onClose, onKeyChange }) {
   const [input, setInput] = useState(getStoredApiKey());
+  const [ytInput, setYtInput] = useState(getYoutubeKey());
 
   useEffect(() => {
-    if (open) setInput(getStoredApiKey());
+    if (open) { setInput(getStoredApiKey()); setYtInput(getYoutubeKey()); }
   }, [open]);
 
   function save() {
     const val = input.trim();
     if (val) setStoredApiKey(val);
+    const yt = ytInput.trim();
+    if (yt) setYoutubeKey(yt);
     onKeyChange();
     onClose();
   }
@@ -22,7 +26,13 @@ export default function SettingsModal({ open, onClose, onKeyChange }) {
     onKeyChange();
   }
 
+  function clearYt() {
+    clearYoutubeKey();
+    setYtInput("");
+  }
+
   const hasKey = !!getStoredApiKey();
+  const hasYt = !!getYoutubeKey();
 
   return (
     <Modal open={open} onClose={onClose} className="settings-modal" title="מפתח API אישי">
@@ -37,6 +47,19 @@ export default function SettingsModal({ open, onClose, onKeyChange }) {
           <button className="btn btn-primary" onClick={save}>שמור</button>
           <button className="btn btn-ghost" onClick={clear}>מחק</button>
         </div>
+        <hr />
+        <p>
+          <b>מפתח YouTube (לא חובה)</b> — לחיפוש סרטונים בבניית מסלול. נשמר רק בדפדפן שלך, והחיפוש נעשה
+          ישירות מהדפדפן ל-Google, כך שהשרת של האתר אינו רואה אותו בכלל. מומלץ להגביל אותו ב-Google Cloud
+          לאתר הזה (HTTP referrers) ול-YouTube Data API v3 בלבד.
+        </p>
+        <input type="password" placeholder="AIza..." value={ytInput} onChange={(e) => setYtInput(e.target.value)} />
+        <div className="modal-row">
+          <button className="btn btn-ghost" onClick={clearYt}>מחק מפתח YouTube</button>
+        </div>
+        <span className={"key-status " + (hasYt ? "set" : "unset")}>
+          {hasYt ? "✓ מפתח YouTube מוגדר." : "בלי מפתח YouTube המסלול ייבנה בלי מקורות חיצוניים."}
+        </span>
         <span className={"key-status " + (hasKey ? "set" : "unset")}>
           {hasKey ? "✓ מפתח מוגדר. אפשר להתחיל שיעור." : "נדרש מפתח כדי להתחיל שיעור."}
         </span>

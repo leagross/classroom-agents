@@ -75,3 +75,22 @@ def test_record_survives_a_round_trip_through_storage(client, fake_anthropic):
     original = track_service.TRACKS[tid]
     restored = track_service.TrackRecord.from_dict(original.to_dict(), None)
     assert restored.to_dict() == original.to_dict()
+
+
+def test_analyze_then_draft_with_given_sub_topics_skips_second_analysis(client, fake_anthropic):
+    c = fake_anthropic([ANALYSIS])
+    r = client.post("/api/track/analyze", headers={"X-Anthropic-Key": "k"},
+                    json={"goal": "ללמוד", "profile": PROFILE})
+    assert r.json() == {"sub_topics": ["מבוא"], "prerequisites": []}
+
+    c = fake_anthropic([ANALYSIS, builder(json.dumps(track_json())), COVERAGE_OK])
+    r = client.post("/api/track/draft", headers={"X-Anthropic-Key": "k"},
+                    json={"goal": "ללמוד", "profile": PROFILE, "sub_topics": ["מבוא", "  "], "sources": SRC})
+    assert r.status_code == 200 and r.json()["sub_topics"] == ["מבוא"]
+    assert not any("מנתח מטרות" in call["system"] for call in c.messages.calls)
+
+
+def test_analyze_respects_intake_gate(client, fake_anthropic):
+    fake_anthropic([])
+    assert client.post("/api/track/analyze", headers={"X-Anthropic-Key": "k"},
+                       json={"goal": "x", "profile": {}}).status_code == 422

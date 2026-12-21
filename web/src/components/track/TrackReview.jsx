@@ -38,7 +38,7 @@ function Unit({ unit, index }) {
  * the builder (who then re-runs the reviewers), not hand-editing the tree —
  * that keeps every accepted track one that passed the checks.
  */
-export default function TrackReview({ record, busy, error, onApprove, onRevise, onCancel }) {
+export default function TrackReview({ record, busy, error, notice, onApprove, onRevise, onCancel }) {
   const [changing, setChanging] = useState(false);
   const [feedback, setFeedback] = useState("");
   const { track } = record;
@@ -64,6 +64,8 @@ export default function TrackReview({ record, busy, error, onApprove, onRevise, 
         </div>
         {approved && <span className="trk-approved">אושר</span>}
       </header>
+
+      {notice && <p className="trk-note">{notice}</p>}
 
       {record.feedback && !approved && (
         <p className="trk-note">עודכן לפי הבקשה שלך: ״{record.feedback}״</p>
