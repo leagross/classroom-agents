@@ -24,6 +24,7 @@ import main  # noqa: F401,E402
 import quiz  # noqa: F401,E402
 import slides  # noqa: F401,E402
 import syllabus  # noqa: F401,E402
+import track_builder  # noqa: F401,E402
 import domain.teacher_actions  # noqa: F401,E402
 
 
