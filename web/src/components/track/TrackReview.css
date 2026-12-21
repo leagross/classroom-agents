@@ -1,0 +1,33 @@
+.trk { padding: 36px 30px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; max-width: 900px; margin: 0 auto; width: 100%; }
+.trk-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.trk-header h2 { margin: 0; font-size: 26px; }
+.trk-summary { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.trk-approved { background: #16a34a; color: #fff; padding: 4px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.trk-note { background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 12px; padding: 10px 14px; font-size: 14px; margin: 0; }
+
+.trk-courses, .trk-units, .trk-components { list-style: none; margin: 0; padding: 0; }
+.trk-courses { display: flex; flex-direction: column; gap: 12px; }
+.trk-course { border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface-2); overflow: hidden; }
+.trk-course summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; font-weight: 700; }
+.trk-course-num { color: var(--p1); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.trk-course-title { flex: 1; font-size: 17px; }
+.trk-minutes { color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+
+.trk-units { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
+.trk-unit { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface, #fff); }
+.trk-unit-head { display: flex; gap: 10px; align-items: flex-start; }
+.trk-unit-head > div { flex: 1; }
+.trk-unit-num { width: 26px; height: 26px; border-radius: 50%; background: var(--p1); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+.trk-unit-title { font-weight: 700; font-size: 15px; }
+.trk-unit-goal { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+.trk-components { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.trk-component { display: flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
+.trk-kind { font-weight: 600; min-width: 56px; }
+.trk-component a { color: var(--p1); }
+.trk-topic { background: var(--surface-2); border-radius: 999px; padding: 1px 10px; font-size: 12px; color: var(--muted); }
+.trk-component .trk-minutes { margin-inline-start: auto; }
+
+.trk-change { display: flex; flex-direction: column; gap: 8px; }
+.trk-change textarea { border: 1.5px solid var(--border); border-radius: 12px; padding: 10px; font: inherit; resize: vertical; }
+.track-error { white-space: pre-line; }

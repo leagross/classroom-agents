@@ -1,0 +1,32 @@
+import { API_BASE, authHeaders } from "./client";
+
+/** The server answers a failed build with {message, issues}; everything else
+ *  with a plain string. Both become one readable Error. */
+async function call(path, options, fallback) {
+  const res = await fetch(API_BASE + path, options);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const d = data.detail;
+    if (d && typeof d === "object") {
+      const issues = (d.issues || []).map((i) => "• " + i).join("\n");
+      throw new Error([d.message, issues].filter(Boolean).join("\n"));
+    }
+    throw new Error(d || fallback);
+  }
+  return data;
+}
+
+export const draftTrack = (goal, profile, sources = []) =>
+  call("/api/track/draft", {
+    method: "POST", headers: authHeaders(), body: JSON.stringify({ goal, profile, sources }),
+  }, "בניית המסלול נכשלה");
+
+export const getTrack = (id) => call("/api/track/" + id, {}, "המסלול לא נמצא");
+
+export const approveTrack = (id) =>
+  call(`/api/track/${id}/approve`, { method: "POST" }, "האישור נכשל");
+
+export const rejectTrack = (id, feedback) =>
+  call(`/api/track/${id}/reject`, {
+    method: "POST", headers: authHeaders(), body: JSON.stringify({ feedback }),
+  }, "עדכון המסלול נכשל");

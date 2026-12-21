@@ -16,6 +16,15 @@ export const TIME_OPTIONS = [
   { value: 120, label: "שעתיים" },
 ];
 
+/** A track is weeks of study, so its budget is counted in hours. */
+export const TRACK_TIME_OPTIONS = [
+  { value: 300, label: "5 שעות" },
+  { value: 600, label: "10 שעות" },
+  { value: 1200, label: "20 שעות" },
+  { value: 2400, label: "40 שעות" },
+  { value: 4800, label: "80 שעות" },
+];
+
 export const DEPTH_OPTIONS = [
   { value: "basics", label: "יסודות", hint: "להבין את הרעיון המרכזי" },
   { value: "practical", label: "שימושי", hint: "לדעת מה עושים עם זה בפועל" },

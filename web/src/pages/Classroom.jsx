@@ -2,6 +2,7 @@ import { useState } from "react";
 import Sidebar from "../components/Sidebar";
 import SetupForm from "../components/SetupForm";
 import SyllabusBuilder from "../components/SyllabusBuilder";
+import TrackBuilder from "../components/track/TrackBuilder";
 import SyllabusView from "../components/SyllabusView";
 import ChatPanel from "../components/ChatPanel";
 import SettingsModal from "../components/SettingsModal";
@@ -124,9 +125,15 @@ export default function Classroom() {
                   className={"entry-mode-btn" + (entryMode === "syllabus" ? " selected" : "")}
                   onClick={() => setEntryMode("syllabus")}
                 >סילבוס (כמה שיעורים)</button>
+                <button
+                  className={"entry-mode-btn" + (entryMode === "track" ? " selected" : "")}
+                  onClick={() => setEntryMode("track")}
+                >מסלול (כמה קורסים)</button>
               </div>
               {entryMode === "single" ? (
                 <SetupForm hasApiKey={hasKey} onOpenSettings={() => setSettingsOpen(true)} onStart={handleStart} />
+              ) : entryMode === "track" ? (
+                <TrackBuilder hasApiKey={hasKey} onOpenSettings={() => setSettingsOpen(true)} />
               ) : (
                 <SyllabusBuilder
                   hasApiKey={hasKey}

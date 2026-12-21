@@ -21,7 +21,7 @@ DEPTHS = ("basics", "practical", "expert")
 LEVEL_SOURCES = ("stated", "diagnosed")
 
 MIN_TIME_MINUTES = 5
-MAX_TIME_MINUTES = 600
+MAX_TIME_MINUTES = 6000  # a whole multi-course track, not just one lesson
 
 LEVEL_LABELS = {"beginner": "מתחיל", "intermediate": "בינוני", "expert": "מתקדם"}
 DEPTH_LABELS = {"basics": "יסודות", "practical": "שימושי", "expert": "מעמיק-מקצועי"}

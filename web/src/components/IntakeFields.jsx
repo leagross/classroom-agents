@@ -13,7 +13,7 @@ import "./IntakeFields.css";
  * is remembered, because the teacher is told: people mis-rate themselves in
  * both directions.
  */
-export default function IntakeFields({ topic, value, onChange, timeLabel = "כמה זמן יש לך?", disabled }) {
+export default function IntakeFields({ topic, value, onChange, timeLabel = "כמה זמן יש לך?", timeOptions = TIME_OPTIONS, disabled }) {
   const [diagnosing, setDiagnosing] = useState(false);
   const set = (patch) => onChange({ ...value, ...patch });
   const canDiagnose = topic.trim().length > 0 && !disabled;
@@ -23,7 +23,7 @@ export default function IntakeFields({ topic, value, onChange, timeLabel = "כמ
       <div className="intake-group">
         <label className="intake-label">{timeLabel}</label>
         <div className="intake-chips">
-          {TIME_OPTIONS.map((o) => (
+          {timeOptions.map((o) => (
             <button
               key={o.value}
               type="button"
