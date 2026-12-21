@@ -1,0 +1,137 @@
+"""Stage 2 as the app runs it: drives a SyllabusFlow through 2.1-2.5 for one
+student and keeps the result so it can be approved, rejected and revised.
+
+The flow object is the source of truth for where a track is; this module only
+supplies what each step needs (analysis, the build) and stores the result.
+In-memory first, with the DB as the copy that survives restarts, like the
+other stores.
+"""
+
+import json
+import uuid
+
+import db
+from agent_calls import MODEL, get_client
+from agents import GOAL_ANALYSIS_SYSTEM_PROMPT
+from domain.phases.syllabus import SyllabusFlow, SyllabusState
+from json_utils import extract_json
+from track_builder import BuildContext, TrackBuildError, build_reviewed_track, track_from_dict, track_to_dict
+
+MAX_SOURCES = 50
+TRACKS: dict[str, "TrackRecord"] = {}
+
+
+class TrackRecord:
+    def __init__(self, track_id, user_email, flow, profile):
+        self.id, self.user_email, self.flow, self.profile = track_id, user_email, flow, profile
+
+    def to_dict(self) -> dict:
+        f = self.flow
+        return {
+            "id": self.id, "state": f.state.value, "goal": f.goal, "sub_topics": f.sub_topics,
+            "prerequisites": f.prerequisites, "scope": f.scope, "sources": f.sources,
+            "sources_unavailable": f.sources_unavailable, "approved": f.approved,
+            "project": f.project, "feedback": f.feedback, "profile": self.profile,
+            "track": track_to_dict(f.track) if f.track else None,
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict, user_email):
+        flow = SyllabusFlow(
+            state=SyllabusState(d["state"]), goal=d["goal"], sub_topics=d["sub_topics"],
+            prerequisites=d["prerequisites"], scope=d["scope"], sources=d["sources"],
+            sources_unavailable=d["sources_unavailable"], approved=d["approved"],
+            project=d["project"], feedback=d["feedback"],
+            track=track_from_dict(d["track"]) if d.get("track") else None,
+        )
+        return cls(d["id"], user_email, flow, d.get("profile"))
+
+
+def _store(record: TrackRecord) -> None:
+    TRACKS[record.id] = record
+    db.save_track(record.id, record.user_email, record.to_dict())
+
+
+def get(track_id: str, user_email: str | None) -> TrackRecord:
+    """KeyError when missing, or when it belongs to someone else — the two are
+    deliberately indistinguishable to the caller."""
+    record = TRACKS.get(track_id)
+    if record is None:
+        row = db.load_track(track_id)
+        if row:
+            record = TrackRecord.from_dict(row["data"], row["user_email"])
+            TRACKS[track_id] = record
+    if record is None or (record.user_email and record.user_email != user_email):
+        raise KeyError(track_id)
+    return record
+
+
+def clean_sources(sources) -> list:
+    out = []
+    for s in (sources or [])[:MAX_SOURCES]:
+        url = s.get("url") if isinstance(s, dict) else None
+        if isinstance(url, str) and url.startswith("https://"):
+            out.append({"url": url, "title": str(s.get("title", ""))[:200]})
+    return out
+
+
+def analyze_goal(goal: str, profile, api_key: str | None) -> tuple[list, list]:
+    for _ in range(2):
+        response = get_client(api_key).messages.create(
+            model=MODEL, max_tokens=800, system=GOAL_ANALYSIS_SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": f"מטרה: {goal}\n\nפרופיל התלמיד:\n{profile.describe()}"}])
+        raw = "".join(b.text for b in response.content if b.type == "text").strip()
+        try:
+            data = extract_json(raw)
+            topics = [str(t) for t in data["sub_topics"] if str(t).strip()]
+            if topics:
+                return topics, [str(p) for p in data.get("prerequisites", [])]
+        except (json.JSONDecodeError, ValueError, TypeError, KeyError, AttributeError):
+            pass
+    raise TrackBuildError("לא הצלחתי לפרק את המטרה לתתי-נושאים")
+
+
+def _context(record: TrackRecord, profile, uploads, api_key) -> BuildContext:
+    f = record.flow
+    return BuildContext(goal=f.goal, sub_topics=f.sub_topics, scope=f.scope, sources=f.sources,
+                        uploads=uploads or [], profile=profile, api_key=api_key)
+
+
+def draft(goal: str, profile, user_email, sources=None, uploads=None, api_key=None, reviewers=None) -> TrackRecord:
+    """2.1 -> 2.5. Raises TrackBuildError if the track can't be made to pass."""
+    flow = SyllabusFlow()
+    record = TrackRecord(str(uuid.uuid4()), user_email, flow, profile.to_dict())
+
+    flow.goal = goal.strip()
+    flow.sub_topics, flow.prerequisites = analyze_goal(flow.goal, profile, api_key)  # 2.1
+    flow.transition_to(SyllabusState.SCOPING)
+    flow.scope = {"total_minutes": profile.time_budget_minutes, "depth": profile.target_depth}  # 2.2
+    flow.transition_to(SyllabusState.RESEARCHING_SOURCES)
+    flow.sources = clean_sources(sources)  # 2.3: the client brings what it found
+    flow.sources_unavailable = not flow.sources
+    flow.transition_to(SyllabusState.BUILDING_SYLLABUS)
+    flow.track = build_reviewed_track(_context(record, profile, uploads, api_key), reviewers)  # 2.4
+    flow.transition_to(SyllabusState.AWAITING_APPROVAL)  # 2.5
+    _store(record)
+    return record
+
+
+def approve(record: TrackRecord) -> TrackRecord:
+    record.flow.approve()
+    _store(record)
+    return record
+
+
+def reject(record: TrackRecord, feedback: str, profile, uploads=None, api_key=None, reviewers=None) -> TrackRecord:
+    """Rebuild from the student's reason. The flow goes back to building and
+    only returns to approval if the revised track passes the reviewers."""
+    flow = record.flow
+    previous = flow.track
+    flow.reject(feedback)
+    try:
+        flow.track = build_reviewed_track(
+            _context(record, profile, uploads, api_key), reviewers, previous=previous, issues=[feedback])
+        flow.transition_to(SyllabusState.AWAITING_APPROVAL)
+    finally:
+        _store(record)  # a failed revision is still recorded as "being rebuilt"
+    return record

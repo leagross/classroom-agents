@@ -26,10 +26,13 @@ import session_state
 import slides
 import slack_bot
 import syllabus
+import track_service
 from agent_calls import TEACHER_REPLAY_DELAY, MissingApiKeyError, word_chunks
 from agents import POOL, TEACHER
 from domain.learner import InvalidProfileError, LearnerProfile
 from domain.phases.intake import IntakeFlow, IntakeState
+from domain.state_machine import InvalidStateTransitionError
+from track_builder import TrackBuildError
 from services.session_repository import lesson_from_row
 
 WEB_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "dist")
@@ -300,6 +303,76 @@ def create_syllabus(req: CreateSyllabusRequest, request: Request):
     profile = _require_profile(req.topic, req.profile)
     syl = syllabus.create_syllabus(req.topic, req.lessons, user_email=user_email, profile=profile.to_dict())
     return syl
+
+
+class TrackDraftRequest(BaseModel):
+    goal: str
+    profile: dict | None = None
+    sources: list | None = None  # [{"url", "title"}] found by the client's own research
+    uploads: list | None = None  # [{"id", "title"}]
+
+
+class TrackRejectRequest(BaseModel):
+    feedback: str
+
+
+def _user_email(request: Request):
+    user = request.session.get("user")
+    return user["email"] if user else None
+
+
+def _track_or_404(track_id: str, request: Request):
+    try:
+        return track_service.get(track_id, _user_email(request))
+    except KeyError:
+        raise HTTPException(status_code=404, detail="track not found")
+
+
+def _track_error(e: TrackBuildError):
+    return HTTPException(status_code=502, detail={"message": str(e), "issues": e.issues})
+
+
+@app.post("/api/track/draft")
+def draft_track(req: TrackDraftRequest, request: Request, x_anthropic_key: str | None = Header(default=None)):
+    """Stage 2.1-2.5: build a reviewed track and stop at approval."""
+    if not req.goal.strip():
+        raise HTTPException(status_code=422, detail="חסרה מטרה ללימוד.")
+    profile = _require_profile(req.goal, req.profile)
+    try:
+        record = track_service.draft(req.goal, profile, _user_email(request), sources=req.sources,
+                                     uploads=req.uploads, api_key=x_anthropic_key)
+    except TrackBuildError as e:
+        raise _track_error(e)
+    return record.to_dict()
+
+
+@app.get("/api/track/{track_id}")
+def get_track(track_id: str, request: Request):
+    return _track_or_404(track_id, request).to_dict()
+
+
+@app.post("/api/track/{track_id}/approve")
+def approve_track(track_id: str, request: Request):
+    record = _track_or_404(track_id, request)
+    try:
+        return track_service.approve(record).to_dict()
+    except InvalidStateTransitionError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@app.post("/api/track/{track_id}/reject")
+def reject_track(track_id: str, req: TrackRejectRequest, request: Request,
+                 x_anthropic_key: str | None = Header(default=None)):
+    if not req.feedback.strip():
+        raise HTTPException(status_code=422, detail="צריך לכתוב מה לשנות.")
+    record = _track_or_404(track_id, request)
+    profile = LearnerProfile.from_dict(record.profile)
+    try:
+        return track_service.reject(record, req.feedback.strip(), profile, api_key=x_anthropic_key).to_dict()
+    except InvalidStateTransitionError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except TrackBuildError as e:
+        raise _track_error(e)
 
 
 @app.get("/api/syllabus/{syllabus_id}")

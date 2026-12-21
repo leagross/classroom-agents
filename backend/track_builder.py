@@ -71,6 +71,23 @@ def track_from_dict(data: dict) -> Track:
     return track
 
 
+def track_to_dict(track: Track) -> dict:
+    return {
+        "id": track.id, "title": track.title, "version": track.version, "requires": track.requires,
+        "minutes": track.minutes,
+        "courses": [{
+            "id": c.id, "title": c.title, "minutes": c.minutes,
+            "units": [{
+                "id": u.id, "title": u.title, "goal": u.goal, "depth": u.depth, "minutes": u.minutes,
+                "components": [{
+                    "kind": k.kind.value, "title": k.title, "url": k.url, "upload_id": k.upload_id,
+                    "topic": k.topic, "minutes": k.minutes,
+                } for k in u.components],
+            } for u in c.units],
+        } for c in track.courses],
+    }
+
+
 def outline(track: Track) -> str:
     lines = [f"מסלול: {track.title}"]
     for c in track.courses:
@@ -188,9 +205,13 @@ def default_reviewers():
 
 # ---- the loop ------------------------------------------------------------
 
-def build_reviewed_track(ctx: BuildContext, reviewers=None) -> Track:
+def build_reviewed_track(
+    ctx: BuildContext, reviewers=None, previous: Track | None = None, issues: list | None = None
+) -> Track:
+    """`previous` and `issues` start a revision of an existing track (for
+    example the student's rejection reason) instead of a fresh build."""
     reviewers = reviewers if reviewers is not None else default_reviewers()
-    track, issues = None, []
+    track, issues = previous, list(issues or [])
     for _ in range(MAX_ROUNDS):
         track = build_track(ctx, previous=track, issues=issues)
         issues = [i for review in reviewers for i in review(track, ctx)]

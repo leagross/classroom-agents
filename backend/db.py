@@ -56,6 +56,14 @@ _SCHEMA_STATEMENTS = [
     "ALTER TABLE lessons ADD COLUMN IF NOT EXISTS resume_mode TEXT",
     "ALTER TABLE lessons ADD COLUMN IF NOT EXISTS homework_delivered BOOLEAN NOT NULL DEFAULT false",
     """
+    CREATE TABLE IF NOT EXISTS tracks (
+        id TEXT PRIMARY KEY,
+        user_email TEXT,
+        data TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+    """,
+    """
     CREATE TABLE IF NOT EXISTS messages (
         id SERIAL PRIMARY KEY,
         lesson_id TEXT NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
@@ -434,3 +442,26 @@ def list_syllabi_for_user(user_email: str, limit: int = 20):
             d["lessons"] = json.loads(d["lessons"])
             out.append(d)
         return out
+
+
+def save_track(track_id: str, user_email: str | None, data: dict):
+    if not _engine:
+        return
+    with _engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO tracks (id, user_email, data) VALUES (:id, :email, :data) "
+                "ON CONFLICT (id) DO UPDATE SET data = :data, updated_at = now()"
+            ),
+            {"id": track_id, "email": user_email, "data": json.dumps(data, ensure_ascii=False)},
+        )
+
+
+def load_track(track_id: str):
+    if not _engine:
+        return None
+    with _engine.begin() as conn:
+        row = conn.execute(
+            text("SELECT user_email, data FROM tracks WHERE id = :id"), {"id": track_id}
+        ).mappings().first()
+    return {"user_email": row["user_email"], "data": json.loads(row["data"])} if row else None
