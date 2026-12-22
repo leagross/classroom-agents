@@ -29,6 +29,7 @@ import syllabus
 from agent_calls import TEACHER_REPLAY_DELAY, MissingApiKeyError, word_chunks
 from agents import POOL, TEACHER
 from routers.deps import ApiKey
+from routers.rate_limit import HEAVY_CALL, MODEL_CALL
 from routers.deps import require_profile as _require_profile
 from routers.syllabi import router as syllabi_router
 from routers.tracks import router as tracks_router
@@ -145,7 +146,7 @@ def _validate_image(image: ImageAttachment | None):
         raise HTTPException(status_code=400, detail="הקובץ גדול מדי (מקסימום 5MB).")
 
 
-@app.post("/api/intake/diagnostic")
+@app.post("/api/intake/diagnostic", dependencies=[MODEL_CALL])
 def start_diagnostic(req: DiagnosticRequest, x_anthropic_key: str | None = ApiKey):
     """1.3: a short quiz that places the student when they aren't sure of
     their own level. The right answers stay on the server."""
@@ -175,7 +176,7 @@ def list_agents():
     }
 
 
-@app.post("/api/lesson-plan")
+@app.post("/api/lesson-plan", dependencies=[HEAVY_CALL])
 def create_lesson_plan(req: LessonPlanRequest, x_anthropic_key: str | None = ApiKey):
     """Preview-only: generates a lesson plan for the user to approve or
     regenerate before any session/DB row exists. Creating the actual session
@@ -322,7 +323,7 @@ def _image_dict(image: ImageAttachment | None) -> dict | None:
     return {"media_type": image.media_type, "data": image.data} if image else None
 
 
-@app.post("/api/message")
+@app.post("/api/message", dependencies=[MODEL_CALL])
 def send_message(req: MessageRequest, x_anthropic_key: str | None = ApiKey):
     _validate_image(req.image)
     try:
@@ -347,7 +348,7 @@ def send_message(req: MessageRequest, x_anthropic_key: str | None = ApiKey):
     }
 
 
-@app.post("/api/message/stream")
+@app.post("/api/message/stream", dependencies=[MODEL_CALL])
 def send_message_stream(req: MessageRequest, x_anthropic_key: str | None = ApiKey):
     """Server-Sent Events version of /api/message: each agent's reply is
     delivered as it's generated (word-by-word for the verified teacher,
@@ -377,7 +378,7 @@ def send_message_stream(req: MessageRequest, x_anthropic_key: str | None = ApiKe
     )
 
 
-@app.post("/api/session/{session_id}/continue/stream")
+@app.post("/api/session/{session_id}/continue/stream", dependencies=[MODEL_CALL])
 def continue_lesson_stream(session_id: str, x_anthropic_key: str | None = ApiKey):
     """SSE, same event shape as /api/message/stream, but with no new user
     text — produces exactly one autonomous 'beat' of a plan-driven lesson.
@@ -395,7 +396,7 @@ def continue_lesson_stream(session_id: str, x_anthropic_key: str | None = ApiKey
     )
 
 
-@app.get("/api/session/{session_id}/slides/{activity_index}")
+@app.get("/api/session/{session_id}/slides/{activity_index}", dependencies=[MODEL_CALL])
 def get_activity_slides(
     session_id: str, activity_index: int, x_anthropic_key: str | None = ApiKey
 ):
@@ -429,7 +430,7 @@ def get_activity_slides(
     return {"slides": built, "cached": False}
 
 
-@app.post("/api/session/{session_id}/quiz")
+@app.post("/api/session/{session_id}/quiz", dependencies=[MODEL_CALL])
 def create_quiz(session_id: str, x_anthropic_key: str | None = ApiKey):
     try:
         session = session_state.get_session(session_id)
@@ -446,7 +447,7 @@ def create_quiz(session_id: str, x_anthropic_key: str | None = ApiKey):
     return {"questions": questions}
 
 
-@app.post("/api/session/{session_id}/flashcards")
+@app.post("/api/session/{session_id}/flashcards", dependencies=[MODEL_CALL])
 def create_flashcards(session_id: str, x_anthropic_key: str | None = ApiKey):
     try:
         session = session_state.get_session(session_id)

@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 import track_service
 from routers.deps import ApiKey
+from routers.rate_limit import HEAVY_CALL, MODEL_CALL
 from routers.deps import require_profile as _require_profile
 from domain.learner import LearnerProfile
 from domain.project_work import ProjectWorkError
@@ -44,7 +45,7 @@ def _track_error(e: TrackBuildError):
     return HTTPException(status_code=502, detail={"message": str(e), "issues": e.issues})
 
 
-@router.post("/api/track/analyze")
+@router.post("/api/track/analyze", dependencies=[MODEL_CALL])
 def analyze_track_goal(req: TrackDraftRequest, x_anthropic_key: str | None = ApiKey):
     """2.1 on its own, so the client can research sources per sub-topic before
     the track is built."""
@@ -56,7 +57,7 @@ def analyze_track_goal(req: TrackDraftRequest, x_anthropic_key: str | None = Api
     return {"sub_topics": topics, "prerequisites": prerequisites}
 
 
-@router.post("/api/track/draft")
+@router.post("/api/track/draft", dependencies=[HEAVY_CALL])
 def draft_track(req: TrackDraftRequest, request: Request, x_anthropic_key: str | None = ApiKey):
     """Stage 2.1-2.5: build a reviewed track and stop at approval."""
     if not req.goal.strip():
@@ -92,7 +93,7 @@ def approve_track(track_id: str, request: Request):
         raise HTTPException(status_code=409, detail=str(e))
 
 
-@router.post("/api/track/{track_id}/edit")
+@router.post("/api/track/{track_id}/edit", dependencies=[HEAVY_CALL])
 def edit_track_route(track_id: str, req: TrackRejectRequest, request: Request,
                      x_anthropic_key: str | None = ApiKey):
     """Change an existing track (before or after approval) from the student's
@@ -113,7 +114,7 @@ class ProjectRequest(BaseModel):
     feedback: str = ""
 
 
-@router.post("/api/track/{track_id}/project")
+@router.post("/api/track/{track_id}/project", dependencies=[HEAVY_CALL])
 def define_track_project(track_id: str, req: ProjectRequest, request: Request,
                          x_anthropic_key: str | None = ApiKey):
     """2.6: design the project that spans the approved track, or revise it."""
@@ -149,7 +150,7 @@ def start_track_project(track_id: str, request: Request):
         raise HTTPException(status_code=409, detail=str(e))
 
 
-@router.post("/api/track/{track_id}/project/stage/{index}/submit")
+@router.post("/api/track/{track_id}/project/stage/{index}/submit", dependencies=[MODEL_CALL])
 def submit_project_stage(track_id: str, index: int, req: SubmissionRequest, request: Request,
                          x_anthropic_key: str | None = ApiKey):
     record = _track_or_404(track_id, request)
@@ -184,14 +185,14 @@ class DiscussionMessage(BaseModel):
     text: str
 
 
-@router.post("/api/track/{track_id}/unit/{unit_id}/discussion/open")
+@router.post("/api/track/{track_id}/unit/{unit_id}/discussion/open", dependencies=[MODEL_CALL])
 def open_track_discussion(track_id: str, unit_id: str, request: Request,
                           x_anthropic_key: str | None = ApiKey):
     return _unit_call(track_id, unit_id, request,
                       lambda r: track_service.open_unit_discussion(r, unit_id, x_anthropic_key))
 
 
-@router.post("/api/track/{track_id}/unit/{unit_id}/discussion/message")
+@router.post("/api/track/{track_id}/unit/{unit_id}/discussion/message", dependencies=[MODEL_CALL])
 def post_track_discussion(track_id: str, unit_id: str, req: DiscussionMessage, request: Request,
                           x_anthropic_key: str | None = ApiKey):
     return _unit_call(track_id, unit_id, request,
@@ -203,7 +204,7 @@ def get_track_unit(track_id: str, unit_id: str, request: Request):
     return _unit_call(track_id, unit_id, request, lambda r: track_service.unit_view(r, unit_id))
 
 
-@router.post("/api/track/{track_id}/unit/{unit_id}/content")
+@router.post("/api/track/{track_id}/unit/{unit_id}/content", dependencies=[HEAVY_CALL])
 def generate_track_unit(track_id: str, unit_id: str, request: Request,
                         x_anthropic_key: str | None = ApiKey):
     """Write the unit's readings, quiz and project brief (once)."""

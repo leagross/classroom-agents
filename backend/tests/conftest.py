@@ -153,3 +153,10 @@ def offline_reviewers(monkeypatch):
 
     monkeypatch.setattr(tb, "default_reviewers",
                         lambda: [tb.review_timing, tb.make_link_reviewer(lambda u: True), tb.review_coverage])
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    from routers import rate_limit
+    rate_limit.reset()
+    yield

@@ -9,6 +9,7 @@ import session_state
 import syllabus
 from domain.learner import LearnerProfile
 from routers.deps import ApiKey
+from routers.rate_limit import HEAVY_CALL, MODEL_CALL
 from routers.deps import require_profile as _require_profile
 
 router = APIRouter()
@@ -25,7 +26,7 @@ class CreateSyllabusRequest(BaseModel):
     profile: dict | None = None
 
 
-@router.post("/api/syllabus")
+@router.post("/api/syllabus", dependencies=[HEAVY_CALL])
 def create_syllabus_preview(req: SyllabusRequest, x_anthropic_key: str | None = ApiKey):
     """Preview-only, same spirit as POST /api/lesson-plan: breaks a broad
     topic into a lesson outline (title + summary each) for the user to
@@ -64,7 +65,7 @@ def list_syllabi(request: Request):
     return {"syllabi": db.list_syllabi_for_user(user["email"])}
 
 
-@router.post("/api/syllabus/{syllabus_id}/lesson/{lesson_index}/plan")
+@router.post("/api/syllabus/{syllabus_id}/lesson/{lesson_index}/plan", dependencies=[HEAVY_CALL])
 def create_syllabus_lesson_plan(
     syllabus_id: str, lesson_index: int, x_anthropic_key: str | None = ApiKey
 ):
