@@ -63,3 +63,15 @@ export const gradeUnitQuiz = (id, unitId, answers) =>
   call(`/api/track/${id}/unit/${unitId}/quiz`, {
     method: "POST", headers: authHeaders(), body: JSON.stringify({ answers }),
   }, "בדיקת הבוחן נכשלה");
+
+export const listTracks = (ids) =>
+  call("/api/tracks?ids=" + encodeURIComponent(ids.join(",")), {}, "טעינת המסלולים נכשלה");
+
+export const openDiscussion = (id, unitId) =>
+  call(`/api/track/${id}/unit/${unitId}/discussion/open`, { method: "POST", headers: authHeaders() },
+    "פתיחת הדיון נכשלה");
+
+export const sendDiscussionMessage = (id, unitId, text) =>
+  call(`/api/track/${id}/unit/${unitId}/discussion/message`, {
+    method: "POST", headers: authHeaders(), body: JSON.stringify({ text }),
+  }, "שליחת ההודעה נכשלה");

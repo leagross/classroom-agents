@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from "react";
-import { analyzeGoal, approveProject, approveTrack, defineProject, draftTrack, editTrack, startProjectWork, submitStage } from "../../lib/api/track";
+import { useState } from "react";
+import { analyzeGoal, draftTrack } from "../../lib/api/track";
 import { getYoutubeKey } from "../../lib/api/youtubeKey";
 import { searchSources } from "../../lib/youtube";
 import { searchReadings } from "../../lib/readings";
@@ -7,7 +7,6 @@ import { readTextFiles } from "../../lib/uploads";
 import usePreviewFlow from "../../hooks/usePreviewFlow";
 import { EMPTY_INTAKE, TRACK_TIME_OPTIONS, isIntakeComplete, missingHint, toProfile } from "../../lib/intake";
 import IntakeFields from "../IntakeFields";
-import TrackReview from "./TrackReview";
 import "../SetupForm.css";
 
 /**
@@ -15,7 +14,7 @@ import "../SetupForm.css";
  * build and review the track on the server, then hand it to TrackReview for
  * the student to approve or send back with a reason.
  */
-export default function TrackBuilder({ hasApiKey, onOpenSettings }) {
+export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
   const [goal, setGoal] = useState("");
   const [intake, setIntake] = useState(EMPTY_INTAKE);
   const [progress, setProgress] = useState("");
@@ -54,65 +53,13 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings }) {
     return draftTrack(g, profile, { sources, sub_topics, prerequisites, uploads: files });
   }
 
-  const { preview: record, setPreview, loading, error, run, cancel, submit } = usePreviewFlow(buildTrack);
-  const recordId = useRef(null);
-  recordId.current = record?.id;
+  const { loading, error, run } = usePreviewFlow(buildTrack);
 
   async function build() {
     if (!hasApiKey) { onOpenSettings(); return; }
     if (!isIntakeComplete(goal, intake)) return;
-    await run(goal.trim());
-  }
-
-  async function approve() {
-    const next = await submit(() => approveTrack(record.id));
-    if (next) setPreview(next);
-  }
-
-  async function revise(feedback) {
-    const next = await submit(() => editTrack(record.id, feedback));
-    if (next) setPreview(next);
-    return !!next;
-  }
-
-  async function buildProject(feedback = "") {
-    const next = await submit(() => defineProject(record.id, feedback));
-    if (next) setPreview(next);
-    return !!next;
-  }
-
-  async function approveFinalProject() {
-    const next = await submit(() => approveProject(record.id));
-    if (next) setPreview(next);
-  }
-
-  const startWork = useCallback(async () => {
-    const next = await submit(() => startProjectWork(recordId.current));
-    if (next) setPreview(next);
-  }, [submit, setPreview]);
-
-  async function submitStageText(index, text) {
-    const next = await submit(() => submitStage(record.id, index, text));
-    if (next) setPreview(next);
-    return !!next;
-  }
-
-  if (record) {
-    return (
-      <TrackReview
-        record={record}
-        busy={loading}
-        error={error}
-        notice={notice}
-        onApprove={approve}
-        onRevise={revise}
-        onBuildProject={buildProject}
-        onApproveProject={approveFinalProject}
-        onStartWork={startWork}
-        onSubmitStage={submitStageText}
-        onCancel={cancel}
-      />
-    );
+    const record = await run(goal.trim());
+    if (record) onDrafted(record);
   }
 
   return (

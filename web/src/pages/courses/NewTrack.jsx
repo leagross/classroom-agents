@@ -1,0 +1,18 @@
+import { useNavigate } from "react-router-dom";
+import CoursesLayout from "../../components/track/CoursesLayout";
+import TrackBuilder from "../../components/track/TrackBuilder";
+import { getStoredApiKey } from "../../lib/api/apiKey";
+import { rememberTrack } from "../../lib/recentTracks";
+
+export default function NewTrack() {
+  const navigate = useNavigate();
+  return (
+    <CoursesLayout>
+      <TrackBuilder
+        hasApiKey={!!getStoredApiKey()}
+        onOpenSettings={() => alert("צריך להזין מפתח Anthropic דרך כפתור 🔑 למעלה")}
+        onDrafted={(record) => { rememberTrack(record.id); navigate(`/courses/${record.id}/plan`); }}
+      />
+    </CoursesLayout>
+  );
+}

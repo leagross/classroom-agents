@@ -1,0 +1,22 @@
+.um-section { background: #fff; border: 1.5px solid var(--border); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.um-section h3 { margin: 0; font-size: 17px; }
+.um-warn { background: #fef3c7; color: #92400e; border-radius: 10px; padding: 8px 12px; font-size: 13px; margin: 0; }
+.um-quiz fieldset { border: 1.5px solid var(--border); border-radius: 12px; margin: 0 0 10px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+.um-quiz fieldset.ok { border-color: #16a34a; }
+.um-quiz fieldset.bad { border-color: #dc2626; }
+.um-quiz legend { font-weight: 600; padding: 0 6px; }
+.um-quiz label { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.um-quiz label.right { color: #15803d; font-weight: 600; }
+.um-expl { font-size: 13px; margin: 4px 0 0; }
+.um-score { font-weight: 700; }
+.um-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.st p { margin: 0 0 10px; line-height: 1.7; }
+.st-h { margin: 16px 0 6px; font-size: 16px; }
+.st-code { background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 12px; overflow-x: auto; font-size: 13px; text-align: left; }
+.disc-thread { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
+.disc-msg { border-radius: 12px; padding: 8px 12px; font-size: 14px; background: var(--surface-2); }
+.disc-msg.student { background: #e0e7ff; align-self: flex-start; }
+.disc-msg.teacher { border-inline-start: 4px solid var(--p1); }
+.disc-name { font-size: 12px; font-weight: 700; color: var(--muted); }
+.disc-form { display: flex; gap: 8px; align-items: flex-end; }
+.disc-form textarea { flex: 1; border: 1.5px solid var(--border); border-radius: 12px; padding: 8px; font: inherit; resize: vertical; }

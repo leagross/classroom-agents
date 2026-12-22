@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { KIND, formatMinutes } from "../../lib/trackView";
-import ProjectWorkspace from "./ProjectWorkspace";
-import UnitModal from "./UnitModal";
+import { Link } from "react-router-dom";
 import "./TrackReview.css";
 
 function Unit({ unit, index, uploads, onOpen }) {
@@ -15,7 +14,7 @@ function Unit({ unit, index, uploads, onOpen }) {
           <div className="trk-unit-goal">{unit.goal}</div>
         </div>
         <span className="trk-minutes">{formatMinutes(unit.minutes)}</span>
-        {onOpen && <button className="btn btn-ghost trk-open" onClick={() => onOpen(unit.id)}>פתח יחידה</button>}
+        {onOpen && <Link className="btn btn-ghost trk-open" to={onOpen(unit.id)}>פתח יחידה</Link>}
       </div>
       <ul className="trk-components">
         {unit.components.map((c, i) => (
@@ -63,7 +62,7 @@ function EditSummary({ edit, request }) {
   );
 }
 
-function Project({ record, busy, onBuild, onApprove, onStartWork, onSubmitStage }) {
+function Project({ record, busy, onBuild, onApprove }) {
   const [changing, setChanging] = useState(false);
   const [feedback, setFeedback] = useState("");
   const { project } = record;
@@ -101,7 +100,7 @@ function Project({ record, busy, onBuild, onApprove, onStartWork, onSubmitStage 
         ))}
       </ol>
       {final ? (
-        <ProjectWorkspace record={record} busy={busy} onStart={onStartWork} onSubmit={onSubmitStage} />
+        <Link className="btn btn-primary" to={`/courses/${record.id}`}>התחל ללמוד ←</Link>
       ) : changing ? (
         <div className="trk-change">
           <label>מה לשנות בפרויקט?</label>
@@ -123,10 +122,9 @@ function Project({ record, busy, onBuild, onApprove, onStartWork, onSubmitStage 
   );
 }
 
-export default function TrackReview({ record, busy, error, notice, onApprove, onRevise, onBuildProject, onApproveProject, onStartWork, onSubmitStage, onCancel }) {
+export default function TrackReview({ record, busy, error, notice, onApprove, onRevise, onBuildProject, onApproveProject, onCancel }) {
   const [changing, setChanging] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const [openUnit, setOpenUnit] = useState(null);
   const { track } = record;
   const approved = record.approved;
 
@@ -166,7 +164,7 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
               </summary>
               <ul className="trk-units">
                 {course.units.map((u, i) => <Unit key={u.id} unit={u} index={i} uploads={record.uploads || []}
-                  onOpen={approved ? setOpenUnit : null} />)}
+                  onOpen={approved ? (uid) => `/courses/${record.id}/unit/${uid}` : null} />)}
               </ul>
             </details>
           </li>
@@ -174,7 +172,6 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
       </ol>
 
       {error && <p className="setup-error track-error">{error}</p>}
-      {openUnit && <UnitModal trackId={record.id} unitId={openUnit} onClose={() => setOpenUnit(null)} />}
 
       {changing ? (
         <div className="trk-change">
@@ -189,8 +186,7 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
         </div>
       ) : approved ? (
         <>
-          <Project record={record} busy={busy} onBuild={onBuildProject} onApprove={onApproveProject}
-                   onStartWork={onStartWork} onSubmitStage={onSubmitStage} />
+          <Project record={record} busy={busy} onBuild={onBuildProject} onApprove={onApproveProject} />
           {!record.work && (
             <button className="btn btn-ghost" onClick={() => setChanging(true)} disabled={busy}>
               רוצה לשנות נושאים במסלול
