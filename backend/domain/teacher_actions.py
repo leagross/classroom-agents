@@ -219,7 +219,10 @@ class AnswerQuestionAction:
             "אנלוגיה, דוגמה קונקרטית חדשה, או פירוק לצעדים קטנים יותר.\n"
         )
         if lesson.is_complete():
-            return session.transcript_text() + f"\n\n[{confusion}{_teaching_contract(lesson)}]"
+            return session.transcript_text() + (
+                "\n\n[ענה על מה שנשאל, בלי להרחיב מעבר לנדרש.\n"
+                f"{confusion}{_teaching_contract(lesson)}]"
+            )
         activity = lesson.current_activity or {}
         return session.transcript_text() + (
             f"\n\n[אנחנו באמצע השלב \"{activity.get('title', '')}\" במערך השיעור. "

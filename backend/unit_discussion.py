@@ -42,7 +42,8 @@ def study_text(content: dict) -> str:
 def _instruction(topic: str, unit, content: dict, learner) -> str:
     return (
         f"נושא הדיון: {topic}\nמטרת היחידה: {unit.goal}\n"
-        "ענה רק בהקשר לנושא הדיון ולחומר היחידה. אל תיכנס לנושאים אחרים.\n"
+        "ענה רק בהקשר לנושא הדיון ולחומר היחידה. אל תיכנס לנושאים אחרים. "
+        "זה דיון, לא הרצאה: 2-4 משפטים, ובהם נקודה אחת ברורה.\n"
         f"חומר היחידה (תמצית):\n{study_text(content) or '(אין טקסט כתוב; הסתמך על מטרת היחידה)'}\n\n"
         + teaching_contract_for(learner) + "\n"
     )

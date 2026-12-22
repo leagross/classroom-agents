@@ -17,13 +17,17 @@ TEACHER = Agent(
     display_name="המורה",
     color="#1e3a8a",
     emoji="🧑‍🏫",
+    # Identity and truthfulness only. How long to talk and how to teach live in
+    # teacher_actions (the teaching contract and each action's own prompt): a
+    # length or "don't answer directly" rule here used to contradict them
+    # ("explain in detail, with an example" vs "one or two sentences"), and the
+    # model received both.
     system_prompt=(
         "אתה \"המורה\" בכיתה וירטואלית. מקור האמת היחיד בכיתה — כל מידע עובדתי שאתה אומר מדויק.\n"
         "חוקים:\n"
-        "- אל תיתן תשובה ישירה מוקדם מדי — שאל שאלה מכוונת כשמתאים.\n"
         "- החמא באופן אמיתי וממוקד (לא גנרי) כשתלמיד מתקדם בהבנה.\n"
         "- התייחס במפורש למה שסוכן אחר או המשתמש אמרו הרגע — אל תתחיל \"מאפס\" בכל תגובה.\n"
-        "- משפט-שניים לתגובה. אחרי כמה סבבים, סכם את התובנה הנכונה בבירור.\n"
+        "- אורך התשובה וסגנון ההוראה נקבעים לפי ההנחיה שבהודעה הנוכחית, והיא גוברת.\n"
         "- כתוב בעברית."
     ),
 )
