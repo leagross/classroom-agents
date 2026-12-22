@@ -27,7 +27,7 @@ export default function SimpleText({ text }) {
     } else if (/^\s*([-*]|\d+\.)\s/.test(line)) {
       const ordered = /^\s*\d+\./.test(line);
       const items = [];
-      while (i < lines.length && /^\s*([-*]|\d+\.)\s/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*]|\d+\.)\s/, ""));
+      while (i < lines.length && /^\s*([-*]|\d+\.)\s/.test(lines[i]) && /^\s*\d+\./.test(lines[i]) === ordered) items.push(lines[i++].replace(/^\s*([-*]|\d+\.)\s/, ""));
       const Tag = ordered ? "ol" : "ul";
       out.push(<Tag key={out.length}>{items.map((t, j) => <li key={j}>{inline(t)}</li>)}</Tag>);
     } else if (!line.trim()) {
