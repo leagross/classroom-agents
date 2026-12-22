@@ -134,7 +134,7 @@ def no_db(monkeypatch):
     but this makes it explicit and independent of the environment."""
     import db
 
-    monkeypatch.setattr(db, "_engine", None, raising=False)
+    monkeypatch.setattr(db.connection, "_engine", None, raising=False)
 
 
 @pytest.fixture(autouse=True)
