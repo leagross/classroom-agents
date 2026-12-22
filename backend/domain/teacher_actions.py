@@ -290,28 +290,53 @@ def verify_answer(topic: str, answer: str, api_key: str | None = None) -> tuple[
     return False, verdict
 
 
+@dataclass(frozen=True)
+class Verified:
+    text: str
+    verified: bool  # False: delivered after the retries ran out, never confirmed
+
+
+def correction_note(reason: str) -> str:
+    """What the writer is told after a failed fact-check. One wording for
+    every place that generates teaching text."""
+    return f"שים לב: הניסיון הקודם הכיל טעות עובדתית ({reason}). תקן אותה בתשובה הבאה. "
+
+
+def generate_verified(generate, topic: str, api_key: str | None = None, *, recheck_last: bool = False) -> Verified:
+    """The one generate -> fact-check -> correct loop behind everything the
+    teacher writes: live answers, unit readings, discussion replies.
+
+    `generate(note)` produces one attempt as text; `note` is "" the first time
+    and afterwards `correction_note(reason)`, to be put into the prompt. An
+    empty retry keeps the previous attempt instead of replacing it with nothing.
+
+    When MAX_VERIFY_RETRIES corrections still fail, the last text is returned
+    with verified=False; the caller decides what that means (the live teacher
+    delivers it, a reading is stored with a warning). `recheck_last` spends one
+    more check on that last correction, which the live teacher skips because
+    the student is waiting."""
+    text = generate("")
+    for _ in range(MAX_VERIFY_RETRIES):
+        ok, reason = verify_answer(topic, text, api_key=api_key)
+        if ok:
+            return Verified(text, True)
+        text = generate(correction_note(reason)) or text
+    if recheck_last:
+        ok, _ = verify_answer(topic, text, api_key=api_key)
+        return Verified(text, ok)
+    print(f"[generate_verified] verification retries exhausted for {topic!r}; delivering last attempt")
+    return Verified(text, False)
+
+
 def _generate_verified(action, session, lesson, api_key, extra_instruction="") -> str:
-    """Generate, then fact-check with retries, exactly once per action —
-    the loop every teacher utterance shares."""
+    """Generate, then fact-check with retries, exactly once per action."""
     prompt = action.build_prompt(session, lesson)
     image = getattr(action, "image", None)
-    answer = call_agent(TEACHER, prompt, extra_instruction=extra_instruction, api_key=api_key, image=image)
-    for _ in range(MAX_VERIFY_RETRIES):
-        ok, reason = verify_answer(session.topic, answer, api_key=api_key)
-        if ok:
-            return answer
-        answer = call_agent(
-            TEACHER,
-            prompt,
-            extra_instruction=(
-                f"שים לב: הניסיון הקודם שלך הכיל טעות עובדתית ({reason}). "
-                "תקן אותה בתשובה הבאה. " + extra_instruction
-            ),
-            api_key=api_key,
-            image=image,
-        )
-    print("[_generate_verified] verification retries exhausted; delivering last attempt")
-    return answer
+
+    def generate(note: str) -> str:
+        return call_agent(TEACHER, prompt, extra_instruction=note + extra_instruction, api_key=api_key, image=image)
+
+    return generate_verified(generate, session.topic, api_key).text
 
 
 def run_action(action: TeacherAction, session, lesson, api_key: str | None = None) -> TeacherOutput:

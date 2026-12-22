@@ -15,7 +15,7 @@ import random
 
 from agent_calls import MODEL, call_agent, get_client
 from agents import DISCUSSION_GATE_SYSTEM_PROMPT, DISCUSSION_OPENER_INSTRUCTION, POOL, TEACHER
-from domain.teacher_actions import MAX_VERIFY_RETRIES, VERIFIER_MODEL, teaching_contract_for, verify_answer
+from domain.teacher_actions import VERIFIER_MODEL, generate_verified, teaching_contract_for
 from json_utils import extract_json
 from track_builder import TrackBuildError
 
@@ -50,16 +50,11 @@ def _instruction(topic: str, unit, content: dict, learner) -> str:
 
 def _verified_teacher_reply(transcript, topic, unit, content, learner, extra, api_key) -> str:
     instruction = _instruction(topic, unit, content, learner) + extra
-    text = call_agent(TEACHER, transcript, extra_instruction=instruction, api_key=api_key)
-    for _ in range(MAX_VERIFY_RETRIES):
-        ok, reason = verify_answer(topic, text, api_key=api_key)
-        if ok:
-            return text
-        text = call_agent(
-            TEACHER, transcript, api_key=api_key,
-            extra_instruction=instruction + f"שים לב: הניסיון הקודם הכיל טעות עובדתית ({reason}). תקן אותה. ")
-    print("[discussion] verification retries exhausted; delivering last attempt")
-    return text
+
+    def generate(note: str) -> str:
+        return call_agent(TEACHER, transcript, extra_instruction=instruction + note, api_key=api_key)
+
+    return generate_verified(generate, topic, api_key).text
 
 
 def _on_topic(topic: str, unit, text: str, api_key) -> bool:

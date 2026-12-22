@@ -15,7 +15,7 @@ import json
 from agent_calls import MODEL, get_client
 from agents import UNIT_PROJECT_BRIEF_SYSTEM_PROMPT, UNIT_QUIZ_SYSTEM_PROMPT, UNIT_READING_SYSTEM_PROMPT
 from domain.curriculum import ComponentKind, Unit
-from domain.teacher_actions import MAX_VERIFY_RETRIES, teaching_contract_for, verify_answer
+from domain.teacher_actions import generate_verified, teaching_contract_for
 from json_utils import extract_json
 from track_builder import TrackBuildError
 
@@ -42,17 +42,14 @@ def write_reading(unit: Unit, component, learner: dict | None, api_key=None) -> 
         f"אורך מבוקש: {max(component.minutes, 5)} דקות קריאה\nקריאות אחרות ביחידה: {others or 'אין'}"
     )
     system = UNIT_READING_SYSTEM_PROMPT + "\n\n" + teaching_contract_for(learner)
-    text = _call(system, request, READING_MAX_TOKENS, api_key)
-    if not text:
-        raise TrackBuildError("לא נכתב טקסט לקריאה")
-    for _ in range(MAX_VERIFY_RETRIES):
-        ok, reason = verify_answer(f"{unit.title}: {component.title}", text, api_key=api_key)
-        if ok:
-            return {"text": text, "verified": True}
-        text = _call(system, request + f"\n\nבניסיון הקודם נמצאה טעות עובדתית ({reason}). תקן אותה.",
-                     READING_MAX_TOKENS, api_key) or text
-    ok, _ = verify_answer(f"{unit.title}: {component.title}", text, api_key=api_key)
-    return {"text": text, "verified": ok}
+    def generate(note: str) -> str:
+        text = _call(system, request + ("\n\n" + note if note else ""), READING_MAX_TOKENS, api_key)
+        if not text and not note:
+            raise TrackBuildError("לא נכתב טקסט לקריאה")
+        return text  # an empty correction keeps the previous attempt
+
+    result = generate_verified(generate, f"{unit.title}: {component.title}", api_key, recheck_last=True)
+    return {"text": result.text, "verified": result.verified}
 
 
 def write_quiz(unit: Unit, study_text: str, api_key=None) -> list:
