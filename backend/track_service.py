@@ -18,12 +18,20 @@ from json_utils import extract_json
 from track_builder import BuildContext, TrackBuildError, build_reviewed_track, track_from_dict, track_to_dict
 
 MAX_SOURCES = 50
+MAX_UPLOADS = 10
+MAX_UPLOAD_CHARS = 200_000
+EXCERPT_CHARS = 600
 TRACKS: dict[str, "TrackRecord"] = {}
 
 
 class TrackRecord:
-    def __init__(self, track_id, user_email, flow, profile):
+    def __init__(self, track_id, user_email, flow, profile, uploads=None):
         self.id, self.user_email, self.flow, self.profile = track_id, user_email, flow, profile
+        self.uploads = uploads or []  # [{"id", "title", "text"}] — the student's own material
+
+    def upload_refs(self) -> list:
+        """What the builder sees of each upload: where it is and what it starts with."""
+        return [{"id": u["id"], "title": u["title"], "excerpt": u["text"][:EXCERPT_CHARS]} for u in self.uploads]
 
     def to_dict(self) -> dict:
         f = self.flow
@@ -33,7 +41,12 @@ class TrackRecord:
             "sources_unavailable": f.sources_unavailable, "approved": f.approved,
             "project": f.project, "feedback": f.feedback, "profile": self.profile,
             "track": track_to_dict(f.track) if f.track else None,
+            "uploads": [{"id": u["id"], "title": u["title"], "chars": len(u["text"])} for u in self.uploads],
         }
+
+    def to_storage(self) -> dict:
+        """Everything, including the uploaded text, which the API view leaves out."""
+        return {**self.to_dict(), "uploads": self.uploads}
 
     @classmethod
     def from_dict(cls, d: dict, user_email):
@@ -44,12 +57,12 @@ class TrackRecord:
             project=d["project"], feedback=d["feedback"],
             track=track_from_dict(d["track"]) if d.get("track") else None,
         )
-        return cls(d["id"], user_email, flow, d.get("profile"))
+        return cls(d["id"], user_email, flow, d.get("profile"), d.get("uploads"))
 
 
 def _store(record: TrackRecord) -> None:
     TRACKS[record.id] = record
-    db.save_track(record.id, record.user_email, record.to_dict())
+    db.save_track(record.id, record.user_email, record.to_storage())
 
 
 def get(track_id: str, user_email: str | None) -> TrackRecord:
@@ -91,10 +104,22 @@ def analyze_goal(goal: str, profile, api_key: str | None) -> tuple[list, list]:
     raise TrackBuildError("לא הצלחתי לפרק את המטרה לתתי-נושאים")
 
 
-def _context(record: TrackRecord, profile, uploads, api_key) -> BuildContext:
+def clean_uploads(uploads) -> list:
+    """Assign ids and cap size. Only text goes through; anything else is
+    ignored rather than guessed at."""
+    out = []
+    for u in (uploads or [])[:MAX_UPLOADS]:
+        text = u.get("text") if isinstance(u, dict) else None
+        if isinstance(text, str) and text.strip():
+            title = str(u.get("title") or "קובץ ללא שם").strip()[:200]
+            out.append({"id": uuid.uuid4().hex[:8], "title": title, "text": text[:MAX_UPLOAD_CHARS]})
+    return out
+
+
+def _context(record: TrackRecord, profile, api_key) -> BuildContext:
     f = record.flow
     return BuildContext(goal=f.goal, sub_topics=f.sub_topics, scope=f.scope, sources=f.sources,
-                        uploads=uploads or [], profile=profile, api_key=api_key)
+                        uploads=record.upload_refs(), profile=profile, api_key=api_key)
 
 
 def clean_topics(topics) -> list:
@@ -105,7 +130,7 @@ def draft(goal: str, profile, user_email, sources=None, uploads=None, api_key=No
           sub_topics=None, prerequisites=None) -> TrackRecord:
     """2.1 -> 2.5. Raises TrackBuildError if the track can't be made to pass."""
     flow = SyllabusFlow()
-    record = TrackRecord(str(uuid.uuid4()), user_email, flow, profile.to_dict())
+    record = TrackRecord(str(uuid.uuid4()), user_email, flow, profile.to_dict(), clean_uploads(uploads))
 
     flow.goal = goal.strip()
     flow.sub_topics = clean_topics(sub_topics)
@@ -118,7 +143,7 @@ def draft(goal: str, profile, user_email, sources=None, uploads=None, api_key=No
     flow.sources = clean_sources(sources)  # 2.3: the client brings what it found
     flow.sources_unavailable = not flow.sources
     flow.transition_to(SyllabusState.BUILDING_SYLLABUS)
-    flow.track = build_reviewed_track(_context(record, profile, uploads, api_key), reviewers)  # 2.4
+    flow.track = build_reviewed_track(_context(record, profile, api_key), reviewers)  # 2.4
     flow.transition_to(SyllabusState.AWAITING_APPROVAL)  # 2.5
     _store(record)
     return record
@@ -130,7 +155,7 @@ def approve(record: TrackRecord) -> TrackRecord:
     return record
 
 
-def reject(record: TrackRecord, feedback: str, profile, uploads=None, api_key=None, reviewers=None) -> TrackRecord:
+def reject(record: TrackRecord, feedback: str, profile, api_key=None, reviewers=None) -> TrackRecord:
     """Rebuild from the student's reason. The flow goes back to building and
     only returns to approval if the revised track passes the reviewers."""
     flow = record.flow
@@ -138,7 +163,7 @@ def reject(record: TrackRecord, feedback: str, profile, uploads=None, api_key=No
     flow.reject(feedback)
     try:
         flow.track = build_reviewed_track(
-            _context(record, profile, uploads, api_key), reviewers, previous=previous, issues=[feedback])
+            _context(record, profile, api_key), reviewers, previous=previous, issues=[feedback])
         flow.transition_to(SyllabusState.AWAITING_APPROVAL)
     finally:
         _store(record)  # a failed revision is still recorded as "being rebuilt"

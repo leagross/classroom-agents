@@ -31,3 +31,6 @@
 .trk-change { display: flex; flex-direction: column; gap: 8px; }
 .trk-change textarea { border: 1.5px solid var(--border); border-radius: 12px; padding: 10px; font: inherit; resize: vertical; }
 .track-error { white-space: pre-line; }
+
+.trk-uploads { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; }
+.trk-upload { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }

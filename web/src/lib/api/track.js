@@ -21,10 +21,10 @@ export const analyzeGoal = (goal, profile) =>
     method: "POST", headers: authHeaders(), body: JSON.stringify({ goal, profile }),
   }, "ניתוח המטרה נכשל"); // { sub_topics, prerequisites }
 
-export const draftTrack = (goal, profile, { sources = [], sub_topics, prerequisites } = {}) =>
+export const draftTrack = (goal, profile, { sources = [], sub_topics, prerequisites, uploads = [] } = {}) =>
   call("/api/track/draft", {
     method: "POST", headers: authHeaders(),
-    body: JSON.stringify({ goal, profile, sources, sub_topics, prerequisites }),
+    body: JSON.stringify({ goal, profile, sources, sub_topics, prerequisites, uploads }),
   }, "בניית המסלול נכשלה");
 
 export const getTrack = (id) => call("/api/track/" + id, {}, "המסלול לא נמצא");

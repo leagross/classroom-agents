@@ -2,7 +2,8 @@ import { useState } from "react";
 import { KIND, formatMinutes } from "../../lib/trackView";
 import "./TrackReview.css";
 
-function Unit({ unit, index }) {
+function Unit({ unit, index, uploads }) {
+  const uploadTitle = (id) => uploads.find((u) => u.id === id)?.title;
   return (
     <li className="trk-unit">
       <div className="trk-unit-head">
@@ -18,7 +19,9 @@ function Unit({ unit, index }) {
           <li key={i} className={"trk-component kind-" + c.kind}>
             <span className="trk-icon">{KIND[c.kind]?.icon}</span>
             <span className="trk-kind">{KIND[c.kind]?.label}</span>
-            {c.url ? (
+            {c.upload_id ? (
+              <span>{c.title} <span className="trk-topic">הקובץ שלך: {uploadTitle(c.upload_id) || "—"}</span></span>
+            ) : c.url ? (
               <a href={c.url} target="_blank" rel="noreferrer noopener">{c.title}</a>
             ) : (
               <span>{c.title}</span>
@@ -81,7 +84,7 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
                 <span className="trk-minutes">{course.units.length} יחידות · {formatMinutes(course.minutes)}</span>
               </summary>
               <ul className="trk-units">
-                {course.units.map((u, i) => <Unit key={u.id} unit={u} index={i} />)}
+                {course.units.map((u, i) => <Unit key={u.id} unit={u} index={i} uploads={record.uploads || []} />)}
               </ul>
             </details>
           </li>

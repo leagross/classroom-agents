@@ -38,7 +38,7 @@ class BuildContext:
     sub_topics: list
     scope: dict  # needs "total_minutes"; may carry "depth"
     sources: list = field(default_factory=list)  # [{"url", "title"}]
-    uploads: list = field(default_factory=list)  # [{"id", "title"}]
+    uploads: list = field(default_factory=list)  # [{"id", "title", "excerpt"}]
     profile: object = None
     api_key: str | None = None
 
@@ -110,7 +110,8 @@ def _builder_request(ctx: BuildContext, previous: Track | None, issues: list) ->
         else "לא נמצאו מקורות חיצוניים — אל תשתמש בקישורים.",
     ]
     if ctx.uploads:
-        parts.append("קבצים שהתלמיד העלה:\n" + "\n".join(f"- {u['id']} | {u['title']}" for u in ctx.uploads))
+        parts.append("קבצים שהתלמיד העלה:\n" + "\n".join(
+            f"- {u['id']} | {u['title']} | תחילת הקובץ: {u.get('excerpt', '')!r}" for u in ctx.uploads))
     if ctx.profile is not None:
         parts.append("פרופיל התלמיד:\n" + ctx.profile.describe())
     if previous is not None and issues:

@@ -94,3 +94,49 @@ def test_analyze_respects_intake_gate(client, fake_anthropic):
     fake_anthropic([])
     assert client.post("/api/track/analyze", headers={"X-Anthropic-Key": "k"},
                        json={"goal": "x", "profile": {}}).status_code == 422
+
+
+def upload_track_json(upload_id):
+    t = track_json()
+    t["courses"][0]["units"][0]["components"][0] = {
+        "kind": "reading", "title": "הסיכום שלי", "upload_id": upload_id, "minutes": 20}
+    return t
+
+
+def test_uploads_get_ids_are_shown_to_builder_and_text_stays_out_of_responses(client, fake_anthropic):
+    text = "פרק ראשון: מבוא לנושא. " * 80
+    seen = {}
+
+    def build_reply(prompt):
+        import re
+        seen["prompt"] = prompt
+        uid = re.search(r"- (\w{8}) \| הסיכום שלי", prompt).group(1)
+        return json.dumps(upload_track_json(uid))
+
+    fake_anthropic([ANALYSIS, (lambda s, p: "בונה מסלולי" in s, build_reply), COVERAGE_OK])
+    r = client.post("/api/track/draft", headers={"X-Anthropic-Key": "k"}, json={
+        "goal": "ללמוד", "profile": PROFILE, "sources": SRC,
+        "uploads": [{"title": "הסיכום שלי", "text": text}, {"title": "ריק", "text": "  "}, {"nope": 1}]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert [u["title"] for u in body["uploads"]] == ["הסיכום שלי"]
+    assert "text" not in body["uploads"][0] and text not in r.text
+    assert "פרק ראשון" in seen["prompt"] and text not in seen["prompt"]  # an excerpt, not the whole file
+    comp = body["track"]["courses"][0]["units"][0]["components"][0]
+    assert comp["upload_id"] == body["uploads"][0]["id"]
+    stored = track_service.TRACKS[body["id"]].to_storage()
+    assert stored["uploads"][0]["text"] == text  # the full text is kept for teaching
+
+
+def test_unknown_upload_id_is_rejected_by_the_reviewer(client, fake_anthropic):
+    fake_anthropic([ANALYSIS, builder(*[json.dumps(upload_track_json("ghost"))] * 3), COVERAGE_OK])
+    r = client.post("/api/track/draft", headers={"X-Anthropic-Key": "k"},
+                    json={"goal": "ללמוד", "profile": PROFILE, "sources": SRC})
+    assert r.status_code == 502 and "ghost" in str(r.json()["detail"]["issues"])
+
+
+def test_upload_caps():
+    big = [{"title": str(i), "text": "x" * 300_000} for i in range(15)]
+    out = track_service.clean_uploads(big)
+    assert len(out) == track_service.MAX_UPLOADS
+    assert all(len(u["text"]) == track_service.MAX_UPLOAD_CHARS for u in out)
