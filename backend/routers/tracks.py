@@ -1,9 +1,10 @@
 """Tracks: multi-course learning paths, their project, units and discussions."""
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 import track_service
+from routers.deps import ApiKey
 from routers.deps import require_profile as _require_profile
 from domain.learner import LearnerProfile
 from domain.project_work import ProjectWorkError
@@ -44,7 +45,7 @@ def _track_error(e: TrackBuildError):
 
 
 @router.post("/api/track/analyze")
-def analyze_track_goal(req: TrackDraftRequest, x_anthropic_key: str | None = Header(default=None)):
+def analyze_track_goal(req: TrackDraftRequest, x_anthropic_key: str | None = ApiKey):
     """2.1 on its own, so the client can research sources per sub-topic before
     the track is built."""
     profile = _require_profile(req.goal, req.profile)
@@ -56,7 +57,7 @@ def analyze_track_goal(req: TrackDraftRequest, x_anthropic_key: str | None = Hea
 
 
 @router.post("/api/track/draft")
-def draft_track(req: TrackDraftRequest, request: Request, x_anthropic_key: str | None = Header(default=None)):
+def draft_track(req: TrackDraftRequest, request: Request, x_anthropic_key: str | None = ApiKey):
     """Stage 2.1-2.5: build a reviewed track and stop at approval."""
     if not req.goal.strip():
         raise HTTPException(status_code=422, detail="חסרה מטרה ללימוד.")
@@ -93,7 +94,7 @@ def approve_track(track_id: str, request: Request):
 
 @router.post("/api/track/{track_id}/edit")
 def edit_track_route(track_id: str, req: TrackRejectRequest, request: Request,
-                     x_anthropic_key: str | None = Header(default=None)):
+                     x_anthropic_key: str | None = ApiKey):
     """Change an existing track (before or after approval) from the student's
     instruction, touching only what the instruction concerns."""
     if not req.feedback.strip():
@@ -114,7 +115,7 @@ class ProjectRequest(BaseModel):
 
 @router.post("/api/track/{track_id}/project")
 def define_track_project(track_id: str, req: ProjectRequest, request: Request,
-                         x_anthropic_key: str | None = Header(default=None)):
+                         x_anthropic_key: str | None = ApiKey):
     """2.6: design the project that spans the approved track, or revise it."""
     record = _track_or_404(track_id, request)
     profile = LearnerProfile.from_dict(record.profile)
@@ -150,7 +151,7 @@ def start_track_project(track_id: str, request: Request):
 
 @router.post("/api/track/{track_id}/project/stage/{index}/submit")
 def submit_project_stage(track_id: str, index: int, req: SubmissionRequest, request: Request,
-                         x_anthropic_key: str | None = Header(default=None)):
+                         x_anthropic_key: str | None = ApiKey):
     record = _track_or_404(track_id, request)
     profile = LearnerProfile.from_dict(record.profile)
     try:
@@ -185,14 +186,14 @@ class DiscussionMessage(BaseModel):
 
 @router.post("/api/track/{track_id}/unit/{unit_id}/discussion/open")
 def open_track_discussion(track_id: str, unit_id: str, request: Request,
-                          x_anthropic_key: str | None = Header(default=None)):
+                          x_anthropic_key: str | None = ApiKey):
     return _unit_call(track_id, unit_id, request,
                       lambda r: track_service.open_unit_discussion(r, unit_id, x_anthropic_key))
 
 
 @router.post("/api/track/{track_id}/unit/{unit_id}/discussion/message")
 def post_track_discussion(track_id: str, unit_id: str, req: DiscussionMessage, request: Request,
-                          x_anthropic_key: str | None = Header(default=None)):
+                          x_anthropic_key: str | None = ApiKey):
     return _unit_call(track_id, unit_id, request,
                       lambda r: track_service.post_discussion_message(r, unit_id, req.text, x_anthropic_key))
 
@@ -204,7 +205,7 @@ def get_track_unit(track_id: str, unit_id: str, request: Request):
 
 @router.post("/api/track/{track_id}/unit/{unit_id}/content")
 def generate_track_unit(track_id: str, unit_id: str, request: Request,
-                        x_anthropic_key: str | None = Header(default=None)):
+                        x_anthropic_key: str | None = ApiKey):
     """Write the unit's readings, quiz and project brief (once)."""
     return _unit_call(track_id, unit_id, request, lambda r: track_service.generate_unit(r, unit_id, x_anthropic_key))
 

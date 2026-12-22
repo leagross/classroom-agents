@@ -1,6 +1,6 @@
 """Syllabi: a broad topic broken into lessons, each planned when it starts."""
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 import db
@@ -8,6 +8,7 @@ import lesson_plan
 import session_state
 import syllabus
 from domain.learner import LearnerProfile
+from routers.deps import ApiKey
 from routers.deps import require_profile as _require_profile
 
 router = APIRouter()
@@ -25,7 +26,7 @@ class CreateSyllabusRequest(BaseModel):
 
 
 @router.post("/api/syllabus")
-def create_syllabus_preview(req: SyllabusRequest, x_anthropic_key: str | None = Header(default=None)):
+def create_syllabus_preview(req: SyllabusRequest, x_anthropic_key: str | None = ApiKey):
     """Preview-only, same spirit as POST /api/lesson-plan: breaks a broad
     topic into a lesson outline (title + summary each) for the user to
     approve or regenerate, before any syllabus/DB row exists. Each lesson's
@@ -65,7 +66,7 @@ def list_syllabi(request: Request):
 
 @router.post("/api/syllabus/{syllabus_id}/lesson/{lesson_index}/plan")
 def create_syllabus_lesson_plan(
-    syllabus_id: str, lesson_index: int, x_anthropic_key: str | None = Header(default=None)
+    syllabus_id: str, lesson_index: int, x_anthropic_key: str | None = ApiKey
 ):
     """Generates (preview-only, like POST /api/lesson-plan) the full 5-stage
     plan for one specific lesson in a syllabus — only called when the

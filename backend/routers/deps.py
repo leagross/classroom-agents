@@ -1,6 +1,6 @@
 """Helpers shared by the route modules."""
 
-from fastapi import HTTPException
+from fastapi import Depends, Header, HTTPException
 
 from domain.learner import InvalidProfileError, LearnerProfile
 from domain.phases.intake import IntakeFlow, IntakeState
@@ -25,3 +25,14 @@ def require_profile(topic: str, raw: dict | None) -> LearnerProfile:
         return LearnerProfile.from_dict(data)
     except InvalidProfileError as e:
         raise HTTPException(status_code=422, detail=f"פרופיל התלמיד לא תקין: {e}")
+
+
+def anthropic_key(x_anthropic_key: str | None = Header(default=None)) -> str | None:
+    """The caller's own Anthropic key, from the X-Anthropic-Key header.
+
+    The one place that reads it. It is only handed on to the model call: never
+    stored, never logged. A blank header counts as no key."""
+    return (x_anthropic_key or "").strip() or None
+
+
+ApiKey = Depends(anthropic_key)

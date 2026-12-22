@@ -7,7 +7,7 @@ import secrets
 import time
 
 import anthropic
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -28,6 +28,7 @@ import slack_bot
 import syllabus
 from agent_calls import TEACHER_REPLAY_DELAY, MissingApiKeyError, word_chunks
 from agents import POOL, TEACHER
+from routers.deps import ApiKey
 from routers.deps import require_profile as _require_profile
 from routers.syllabi import router as syllabi_router
 from routers.tracks import router as tracks_router
@@ -145,7 +146,7 @@ def _validate_image(image: ImageAttachment | None):
 
 
 @app.post("/api/intake/diagnostic")
-def start_diagnostic(req: DiagnosticRequest, x_anthropic_key: str | None = Header(default=None)):
+def start_diagnostic(req: DiagnosticRequest, x_anthropic_key: str | None = ApiKey):
     """1.3: a short quiz that places the student when they aren't sure of
     their own level. The right answers stay on the server."""
     if not req.topic.strip():
@@ -175,7 +176,7 @@ def list_agents():
 
 
 @app.post("/api/lesson-plan")
-def create_lesson_plan(req: LessonPlanRequest, x_anthropic_key: str | None = Header(default=None)):
+def create_lesson_plan(req: LessonPlanRequest, x_anthropic_key: str | None = ApiKey):
     """Preview-only: generates a lesson plan for the user to approve or
     regenerate before any session/DB row exists. Creating the actual session
     (POST /api/session) with the approved plan attached is a separate step."""
@@ -322,7 +323,7 @@ def _image_dict(image: ImageAttachment | None) -> dict | None:
 
 
 @app.post("/api/message")
-def send_message(req: MessageRequest, x_anthropic_key: str | None = Header(default=None)):
+def send_message(req: MessageRequest, x_anthropic_key: str | None = ApiKey):
     _validate_image(req.image)
     try:
         session = session_state.get_session(req.session_id)
@@ -347,7 +348,7 @@ def send_message(req: MessageRequest, x_anthropic_key: str | None = Header(defau
 
 
 @app.post("/api/message/stream")
-def send_message_stream(req: MessageRequest, x_anthropic_key: str | None = Header(default=None)):
+def send_message_stream(req: MessageRequest, x_anthropic_key: str | None = ApiKey):
     """Server-Sent Events version of /api/message: each agent's reply is
     delivered as it's generated (word-by-word for the verified teacher,
     live model tokens for everyone else) instead of all at once at the end.
@@ -377,7 +378,7 @@ def send_message_stream(req: MessageRequest, x_anthropic_key: str | None = Heade
 
 
 @app.post("/api/session/{session_id}/continue/stream")
-def continue_lesson_stream(session_id: str, x_anthropic_key: str | None = Header(default=None)):
+def continue_lesson_stream(session_id: str, x_anthropic_key: str | None = ApiKey):
     """SSE, same event shape as /api/message/stream, but with no new user
     text — produces exactly one autonomous 'beat' of a plan-driven lesson.
     See orchestrator.autonomous_beat_events, which dispatches on the
@@ -396,7 +397,7 @@ def continue_lesson_stream(session_id: str, x_anthropic_key: str | None = Header
 
 @app.get("/api/session/{session_id}/slides/{activity_index}")
 def get_activity_slides(
-    session_id: str, activity_index: int, x_anthropic_key: str | None = Header(default=None)
+    session_id: str, activity_index: int, x_anthropic_key: str | None = ApiKey
 ):
     """The slides that accompany one activity, built on first request and
     then cached on the session. Deliberately per-activity and lazy: a
@@ -429,7 +430,7 @@ def get_activity_slides(
 
 
 @app.post("/api/session/{session_id}/quiz")
-def create_quiz(session_id: str, x_anthropic_key: str | None = Header(default=None)):
+def create_quiz(session_id: str, x_anthropic_key: str | None = ApiKey):
     try:
         session = session_state.get_session(session_id)
     except KeyError:
@@ -446,7 +447,7 @@ def create_quiz(session_id: str, x_anthropic_key: str | None = Header(default=No
 
 
 @app.post("/api/session/{session_id}/flashcards")
-def create_flashcards(session_id: str, x_anthropic_key: str | None = Header(default=None)):
+def create_flashcards(session_id: str, x_anthropic_key: str | None = ApiKey):
     try:
         session = session_state.get_session(session_id)
     except KeyError:
