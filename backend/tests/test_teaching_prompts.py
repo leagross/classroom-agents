@@ -10,6 +10,7 @@ import orchestrator
 import session_state
 from domain.lesson import Lesson
 from domain.teacher_actions import (
+    RETEACH_APPROACH,
     AnswerQuestionAction,
     CheckpointFeedbackAction,
     ExplainAction,
@@ -67,33 +68,32 @@ class TestDiagnosesMisunderstanding:
     def test_reteach_requires_identifying_what_was_unclear_first(self):
         session = a_session()
         prompt = ReteachAction().build_prompt(session, session.lesson)
-        assert "זהה מתוך דבריו מה בדיוק" in prompt
+        assert RETEACH_APPROACH in prompt
         # and must cope with a bare "I don't get it"
-        assert "לא הבנתי" in prompt
+        assert "לא הבנתי" in RETEACH_APPROACH
 
     def test_reteach_must_not_repeat_the_route_that_failed(self):
         session = a_session()
         prompt = ReteachAction().build_prompt(session, session.lesson)
-        assert "אל תחזור על אותן מילים" in prompt
-        assert "לא זו שכבר השתמשת בה" in prompt
+        assert "אל תחזור על אותן מילים" in RETEACH_APPROACH
+        assert "לא זו שכבר השתמשת בה" in RETEACH_APPROACH
 
     def test_reteach_offers_several_different_routes(self):
         session = a_session()
         prompt = ReteachAction().build_prompt(session, session.lesson)
         for route in ("אנלוגיה", "דוגמה", "צעדים קטנים"):
-            assert route in prompt
+            assert route in RETEACH_APPROACH
 
     def test_reteach_targets_only_the_part_that_failed(self):
         session = a_session()
         prompt = ReteachAction().build_prompt(session, session.lesson)
-        assert "רק את החלק שלא הובן" in prompt
+        assert "רק את החלק שלא הובן" in RETEACH_APPROACH
 
     def test_saying_not_understood_mid_lesson_also_diagnoses(self):
         """A student can say it at any point, not only at a checkpoint."""
         session = a_session()
         prompt = AnswerQuestionAction().build_prompt(session, session.lesson)
-        assert "אל תחזור על ההסבר הקודם כלשונו" in prompt
-        assert "זהה קודם מתוך דבריו" in prompt
+        assert RETEACH_APPROACH in prompt
 
     def test_review_session_question_still_carries_the_contract(self):
         session = session_state.create_session("נושא", pool_keys=["dani", "deep_diver"], plan=None)
@@ -119,3 +119,18 @@ class TestTheStudentsWordsReachTheTeacher:
         )
         prompt = ReteachAction().build_prompt(session, session.lesson)
         assert "לא הבנתי מה זה גבול" in prompt
+
+
+class TestOneDefinitionOfReteaching:
+    def test_every_action_that_can_meet_confusion_uses_the_same_text(self):
+        from domain.teacher_actions import CheckpointFeedbackAction
+        session = a_session()
+        for action in (ReteachAction(), AnswerQuestionAction(), CheckpointFeedbackAction()):
+            assert RETEACH_APPROACH in action.build_prompt(session, session.lesson), type(action).__name__
+
+    def test_the_text_is_not_copied_inline_anywhere_else(self):
+        import inspect
+        from domain import teacher_actions
+        src = inspect.getsource(teacher_actions)
+        assert src.count("אנלוגיה מחיי היום-יום") == 1
+        assert src.count("אל תחזור על אותן מילים") == 1
