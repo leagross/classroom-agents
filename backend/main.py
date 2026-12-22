@@ -31,6 +31,7 @@ from agent_calls import TEACHER_REPLAY_DELAY, MissingApiKeyError, word_chunks
 from agents import POOL, TEACHER
 from domain.learner import InvalidProfileError, LearnerProfile
 from domain.phases.intake import IntakeFlow, IntakeState
+from domain.project_work import ProjectWorkError
 from domain.state_machine import InvalidStateTransitionError
 from track_builder import TrackBuildError
 from services.session_repository import lesson_from_row
@@ -415,6 +416,32 @@ def approve_track_project(track_id: str, request: Request):
         return track_service.approve_project(record).to_dict()
     except InvalidStateTransitionError as e:
         raise HTTPException(status_code=409, detail=str(e))
+
+
+class SubmissionRequest(BaseModel):
+    text: str
+
+
+@app.post("/api/track/{track_id}/project/start")
+def start_track_project(track_id: str, request: Request):
+    record = _track_or_404(track_id, request)
+    try:
+        return track_service.start_project_work(record).to_dict()
+    except InvalidStateTransitionError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@app.post("/api/track/{track_id}/project/stage/{index}/submit")
+def submit_project_stage(track_id: str, index: int, req: SubmissionRequest, request: Request,
+                         x_anthropic_key: str | None = Header(default=None)):
+    record = _track_or_404(track_id, request)
+    profile = LearnerProfile.from_dict(record.profile)
+    try:
+        return track_service.submit_stage(record, index, req.text, profile, x_anthropic_key).to_dict()
+    except ProjectWorkError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except TrackBuildError as e:
+        raise _track_error(e)
 
 
 @app.get("/api/syllabus/{syllabus_id}")

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { KIND, formatMinutes } from "../../lib/trackView";
+import ProjectWorkspace from "./ProjectWorkspace";
 import "./TrackReview.css";
 
 function Unit({ unit, index, uploads }) {
@@ -41,7 +42,7 @@ function Unit({ unit, index, uploads }) {
  * the builder (who then re-runs the reviewers), not hand-editing the tree —
  * that keeps every accepted track one that passed the checks.
  */
-function Project({ record, busy, onBuild, onApprove }) {
+function Project({ record, busy, onBuild, onApprove, onStartWork, onSubmitStage }) {
   const [changing, setChanging] = useState(false);
   const [feedback, setFeedback] = useState("");
   const { project } = record;
@@ -79,7 +80,7 @@ function Project({ record, busy, onBuild, onApprove }) {
         ))}
       </ol>
       {final ? (
-        <p className="trk-note">הפרויקט אושר. הצעד הבא (מצגות והתחלת הלימוד) עדיין לא מחובר.</p>
+        <ProjectWorkspace record={record} busy={busy} onStart={onStartWork} onSubmit={onSubmitStage} />
       ) : changing ? (
         <div className="trk-change">
           <label>מה לשנות בפרויקט?</label>
@@ -101,7 +102,7 @@ function Project({ record, busy, onBuild, onApprove }) {
   );
 }
 
-export default function TrackReview({ record, busy, error, notice, onApprove, onRevise, onBuildProject, onApproveProject, onCancel }) {
+export default function TrackReview({ record, busy, error, notice, onApprove, onRevise, onBuildProject, onApproveProject, onStartWork, onSubmitStage, onCancel }) {
   const [changing, setChanging] = useState(false);
   const [feedback, setFeedback] = useState("");
   const { track } = record;
@@ -154,7 +155,8 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
       {error && <p className="setup-error track-error">{error}</p>}
 
       {approved ? (
-        <Project record={record} busy={busy} onBuild={onBuildProject} onApprove={onApproveProject} />
+        <Project record={record} busy={busy} onBuild={onBuildProject} onApprove={onApproveProject}
+                 onStartWork={onStartWork} onSubmitStage={onSubmitStage} />
       ) : changing ? (
         <div className="trk-change">
           <label>מה לשנות? (למשל: יותר תרגול, להוסיף נושא, לקצר את הקורס השני)</label>

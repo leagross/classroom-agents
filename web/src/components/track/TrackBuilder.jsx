@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { analyzeGoal, approveProject, approveTrack, defineProject, draftTrack, rejectTrack } from "../../lib/api/track";
+import { useCallback, useRef, useState } from "react";
+import { analyzeGoal, approveProject, approveTrack, defineProject, draftTrack, rejectTrack, startProjectWork, submitStage } from "../../lib/api/track";
 import { getYoutubeKey } from "../../lib/api/youtubeKey";
 import { searchSources } from "../../lib/youtube";
 import { searchReadings } from "../../lib/readings";
@@ -55,6 +55,8 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings }) {
   }
 
   const { preview: record, setPreview, loading, error, run, cancel, submit } = usePreviewFlow(buildTrack);
+  const recordId = useRef(null);
+  recordId.current = record?.id;
 
   async function build() {
     if (!hasApiKey) { onOpenSettings(); return; }
@@ -84,6 +86,17 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings }) {
     if (next) setPreview(next);
   }
 
+  const startWork = useCallback(async () => {
+    const next = await submit(() => startProjectWork(recordId.current));
+    if (next) setPreview(next);
+  }, [submit, setPreview]);
+
+  async function submitStageText(index, text) {
+    const next = await submit(() => submitStage(record.id, index, text));
+    if (next) setPreview(next);
+    return !!next;
+  }
+
   if (record) {
     return (
       <TrackReview
@@ -95,6 +108,8 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings }) {
         onRevise={revise}
         onBuildProject={buildProject}
         onApproveProject={approveFinalProject}
+        onStartWork={startWork}
+        onSubmitStage={submitStageText}
         onCancel={cancel}
       />
     );

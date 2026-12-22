@@ -16,7 +16,9 @@ from agents import GOAL_ANALYSIS_SYSTEM_PROMPT
 from domain.phases.syllabus import SyllabusFlow, SyllabusState
 from domain.state_machine import InvalidStateTransitionError
 from json_utils import extract_json
+from domain.project_work import ProjectWork, ProjectWorkError
 from project_builder import build_project
+from project_review import review_submission
 from track_builder import BuildContext, TrackBuildError, build_reviewed_track, track_from_dict, track_to_dict
 
 MAX_SOURCES = 50
@@ -30,6 +32,7 @@ class TrackRecord:
     def __init__(self, track_id, user_email, flow, profile, uploads=None):
         self.id, self.user_email, self.flow, self.profile = track_id, user_email, flow, profile
         self.uploads = uploads or []  # [{"id", "title", "text"}] — the student's own material
+        self.work: ProjectWork | None = None  # the student doing the project
 
     def upload_refs(self) -> list:
         """What the builder sees of each upload: where it is and what it starts with."""
@@ -44,6 +47,7 @@ class TrackRecord:
             "project": f.project, "feedback": f.feedback, "profile": self.profile,
             "track": track_to_dict(f.track) if f.track else None,
             "uploads": [{"id": u["id"], "title": u["title"], "chars": len(u["text"])} for u in self.uploads],
+            "work": self.work.to_dict() if self.work else None,
         }
 
     def to_storage(self) -> dict:
@@ -59,7 +63,9 @@ class TrackRecord:
             project=d["project"], feedback=d["feedback"],
             track=track_from_dict(d["track"]) if d.get("track") else None,
         )
-        return cls(d["id"], user_email, flow, d.get("profile"), d.get("uploads"))
+        record = cls(d["id"], user_email, flow, d.get("profile"), d.get("uploads"))
+        record.work = ProjectWork.from_dict(d["work"]) if d.get("work") else None
+        return record
 
 
 def _store(record: TrackRecord) -> None:
@@ -193,5 +199,27 @@ def define_project(record: TrackRecord, profile, api_key=None, feedback: str = "
 
 def approve_project(record: TrackRecord) -> TrackRecord:
     record.flow.transition_to(SyllabusState.BUILDING_PRESENTATIONS)
+    _store(record)
+    return record
+
+
+def start_project_work(record: TrackRecord) -> TrackRecord:
+    """Begin doing the project. Only an approved project can be worked on,
+    and starting twice keeps the progress already made."""
+    if record.flow.state is not SyllabusState.BUILDING_PRESENTATIONS:
+        raise InvalidStateTransitionError("הפרויקט עוד לא אושר")
+    if record.work is None:
+        record.work = ProjectWork.from_project(record.flow.project)
+        _store(record)
+    return record
+
+
+def submit_stage(record: TrackRecord, index: int, text: str, profile, api_key=None) -> TrackRecord:
+    """Review a submission and record the result. The review runs first and
+    state changes only after it succeeded, so a failure loses nothing."""
+    if record.work is None:
+        raise ProjectWorkError("הפרויקט עוד לא התחיל")
+    result = review_submission(record.flow.project, record.work, index, text, profile, api_key)
+    record.work.record_review(index, text, result["verdict"], result["feedback"], result["met"], result["missing"])
     _store(record)
     return record
