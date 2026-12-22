@@ -131,3 +131,20 @@ def test_upload_caps():
     out = track_service.clean_uploads(big)
     assert len(out) == track_service.MAX_UPLOADS
     assert all(len(u["text"]) == track_service.MAX_UPLOAD_CHARS for u in out)
+
+
+def test_analysis_tolerates_prose_around_json(fake_anthropic):
+    fake_anthropic([(lambda s, p: "מנתח מטרות" in s,
+                     'בטח, הנה הניתוח:\n{"sub_topics": ["א", "ב"], "prerequisites": []}\nבהצלחה!')])
+    from domain.learner import LearnerProfile
+    topics, _ = track_service.analyze_goal("מטרה", LearnerProfile.from_dict({**PROFILE, "topic": "x"}), "k")
+    assert topics == ["א", "ב"]
+
+
+def test_analysis_failure_logs_what_the_model_said(fake_anthropic, capsys):
+    fake_anthropic([(lambda s, p: "מנתח מטרות" in s, "אני לא יכול לעזור בזה")])
+    from domain.learner import LearnerProfile
+    from track_builder import TrackBuildError
+    with pytest.raises(TrackBuildError):
+        track_service.analyze_goal("מטרה", LearnerProfile.from_dict({**PROFILE, "topic": "x"}), "k")
+    assert "אני לא יכול לעזור" in capsys.readouterr().out

@@ -93,7 +93,7 @@ def clean_sources(sources) -> list:
 def analyze_goal(goal: str, profile, api_key: str | None) -> tuple[list, list]:
     for _ in range(2):
         response = get_client(api_key).messages.create(
-            model=MODEL, max_tokens=800, system=GOAL_ANALYSIS_SYSTEM_PROMPT,
+            model=MODEL, max_tokens=2000, system=GOAL_ANALYSIS_SYSTEM_PROMPT,
             messages=[{"role": "user", "content": f"מטרה: {goal}\n\nפרופיל התלמיד:\n{profile.describe()}"}])
         raw = "".join(b.text for b in response.content if b.type == "text").strip()
         try:
@@ -103,6 +103,7 @@ def analyze_goal(goal: str, profile, api_key: str | None) -> tuple[list, list]:
                 return topics, [str(p) for p in data.get("prerequisites", [])]
         except (json.JSONDecodeError, ValueError, TypeError, KeyError, AttributeError):
             pass
+        print(f"[analyze_goal] unusable reply, stop_reason={response.stop_reason} raw={raw[:400]!r}")
     raise TrackBuildError("לא הצלחתי לפרק את המטרה לתתי-נושאים")
 
 

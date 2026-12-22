@@ -21,7 +21,7 @@ from json_utils import extract_json
 
 MAX_ROUNDS = 3
 PARSE_ATTEMPTS = 2
-BUILDER_MAX_TOKENS = 6000
+BUILDER_MAX_TOKENS = 16000  # a multi-course track in Hebrew JSON is long
 REVIEW_MAX_TOKENS = 1000
 TIME_TOLERANCE = 0.15
 
@@ -134,6 +134,7 @@ def build_track(ctx: BuildContext, previous: Track | None = None, issues: list |
             return track_from_dict(extract_json(raw))
         except (json.JSONDecodeError, ValueError, TypeError, AttributeError, CurriculumError) as e:
             last_error = e
+            print(f"[build_track] unusable reply ({e}), stop_reason={response.stop_reason} raw={raw[:300]!r}")
     raise TrackBuildError(f"הבונה לא החזיר מסלול תקין: {last_error}")
 
 

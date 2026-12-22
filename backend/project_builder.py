@@ -16,7 +16,7 @@ from track_builder import TrackBuildError, outline
 
 MAX_ROUNDS = 3
 PARSE_ATTEMPTS = 2
-PROJECT_MAX_TOKENS = 3000
+PROJECT_MAX_TOKENS = 6000
 
 
 def validate_project(project, track: Track) -> list:

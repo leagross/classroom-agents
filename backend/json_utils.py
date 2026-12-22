@@ -18,4 +18,16 @@ def extract_json(raw: str):
         if text.startswith("json"):
             text = text[4:]
         text = text.strip()
-    return json.loads(text)
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        # The model sometimes adds a sentence before or after the JSON. Take
+        # the first complete object or array that starts anywhere in the text.
+        decoder = json.JSONDecoder()
+        for i, ch in enumerate(text):
+            if ch in "{[":
+                try:
+                    return decoder.raw_decode(text, i)[0]
+                except json.JSONDecodeError:
+                    continue
+        raise
