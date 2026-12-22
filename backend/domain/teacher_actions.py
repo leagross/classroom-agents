@@ -155,31 +155,45 @@ def teaching_contract_for(learner: dict | None) -> str:
     )
 
 
-@dataclass
-class ExplainAction:
-    """The teacher teaching the current activity's material for the first
-    time — proactive, not a reply to anything the student said."""
+def _activity(lesson) -> dict:
+    return lesson.current_activity or {}
 
-    def build_prompt(self, session, lesson) -> str:
-        activity = lesson.current_activity or {}
-        return session.transcript_text() + (
-            f"\n\n[השלב הנוכחי במערך השיעור: {activity.get('title', '')} — {activity.get('summary', '')}. "
-            "זה הרגע שבו המורה מלמד בפועל את החומר של השלב הזה, לתלמיד שפוגש אותו עכשיו "
-            "בפעם הראשונה. אל תזרוק את כל החומר במשפט אחד — בנה אותו צעד אחר צעד.\n"
-            f"{_teaching_contract(lesson)}\n"
-            f"{_BOARD_INSTRUCTION}]"
-        )
+
+def _note(session, instruction: str) -> str:
+    """The conversation so far, then the teacher's instruction for this turn
+    in brackets (the bracket marks it as direction, not something said)."""
+    return f"{session.transcript_text()}\n\n[{instruction}]"
+
+
+class _BoardAction:
+    """An action whose reply is speech plus optional board notes. Notes are
+    optional, so parsing never fails and there is nothing to fall back to."""
 
     def parse(self, raw: str) -> TeacherOutput:
         speech, notes = _split_board_notes(raw)
         return TeacherOutput(speech=speech, board_notes=notes)
 
     def fallback(self):
-        return None  # board notes are optional; parse never fails here
+        return None
 
 
 @dataclass
-class ReteachAction:
+class ExplainAction(_BoardAction):
+    """The teacher teaching the current activity's material for the first
+    time — proactive, not a reply to anything the student said."""
+
+    def build_prompt(self, session, lesson) -> str:
+        activity = _activity(lesson)
+        return _note(session, (
+            f"השלב הנוכחי במערך השיעור: {activity.get('title', '')} — {activity.get('summary', '')}. "
+            "זה הרגע שבו המורה מלמד בפועל את החומר של השלב הזה, לתלמיד שפוגש אותו עכשיו "
+            "בפעם הראשונה. אל תזרוק את כל החומר במשפט אחד — בנה אותו צעד אחר צעד.\n"
+            f"{_teaching_contract(lesson)}\n"
+            f"{_BOARD_INSTRUCTION}"
+        ))
+
+@dataclass
+class ReteachAction(_BoardAction):
     """The teacher explaining the SAME activity again after the student
     showed they hadn't understood.
 
@@ -191,22 +205,14 @@ class ReteachAction:
     """
 
     def build_prompt(self, session, lesson) -> str:
-        activity = lesson.current_activity or {}
-        return session.transcript_text() + (
-            f"\n\n[התלמיד לא הבין את החומר של השלב הנוכחי ({activity.get('title', '')}).\n"
+        activity = _activity(lesson)
+        return _note(session, (
+            f"התלמיד לא הבין את החומר של השלב הנוכחי ({activity.get('title', '')}).\n"
             f"{RETEACH_APPROACH}"
             "בסוף, שאל שאלה קצרה שבודקת בדיוק את הנקודה שלא הובנה.\n"
             f"{_teaching_contract(lesson)}\n"
-            f"{_BOARD_INSTRUCTION}]"
-        )
-
-    def parse(self, raw: str) -> TeacherOutput:
-        speech, notes = _split_board_notes(raw)
-        return TeacherOutput(speech=speech, board_notes=notes)
-
-    def fallback(self):
-        return None
-
+            f"{_BOARD_INSTRUCTION}"
+        ))
 
 @dataclass
 class AnswerQuestionAction:
@@ -223,19 +229,19 @@ class AnswerQuestionAction:
     def build_prompt(self, session, lesson) -> str:
         confusion = f"אם התלמיד אומר שהוא לא הבין: {RETEACH_APPROACH}"
         if lesson.is_complete():
-            return session.transcript_text() + (
-                "\n\n[ענה על מה שנשאל, בלי להרחיב מעבר לנדרש.\n"
-                f"{confusion}{_teaching_contract(lesson)}]"
-            )
-        activity = lesson.current_activity or {}
-        return session.transcript_text() + (
-            f"\n\n[אנחנו באמצע השלב \"{activity.get('title', '')}\" במערך השיעור. "
+            return _note(session, (
+                "ענה על מה שנשאל, בלי להרחיב מעבר לנדרש.\n"
+                f"{confusion}{_teaching_contract(lesson)}"
+            ))
+        activity = _activity(lesson)
+        return _note(session, (
+            f"אנחנו באמצע השלב \"{activity.get('title', '')}\" במערך השיעור. "
             "התלמיד אמר משהו שאינו תשובה לשאלת הבדיקה. ענה בקצרה ובמיקוד, "
             "ואם זה חורג מהנושא הנוכחי — אמור זאת והצע לחזור לזה בשלב מתאים יותר, "
             "במקום לסטות מהשיעור.\n"
             f"{confusion}"
-            f"{_teaching_contract(lesson)}]"
-        )
+            f"{_teaching_contract(lesson)}"
+        ))
 
     def parse(self, raw: str) -> TeacherOutput:
         return TeacherOutput(speech=raw.strip())
@@ -251,17 +257,17 @@ class CheckpointFeedbackAction:
     which is why a missing marker is a hard parse error here."""
 
     def build_prompt(self, session, lesson) -> str:
-        activity = lesson.current_activity or {}
-        return session.transcript_text() + (
-            f"\n\n[התלמיד הרגע ענה על שאלת הבדיקה של הפעילות הנוכחית במערך השיעור "
+        activity = _activity(lesson)
+        return _note(session, (
+            f"התלמיד הרגע ענה על שאלת הבדיקה של הפעילות הנוכחית במערך השיעור "
             f"({activity.get('title', '')}): \"{activity.get('checkpoint_question', '')}\". "
             "תן משוב קצר וממוקד על התשובה שלו: אם היא מראה הבנה אמיתית של החומר — חיזוק קצר "
             "וממוקד, לא גנרי. אם היא מראה שהוא עדיין לא הבין — קבע מתוך התשובה מה בדיוק חסר או שגוי אצלו, "
             "אמור זאת בעדינות, ואז: "
             f"{RETEACH_APPROACH}"
             f"בסיום המשוב שלך, בשורה נפרדת משלה, כתוב בדיוק אחת מהשתיים: אם התשובה מראה הבנה "
-            f"מספקת כדי להמשיך לפעילות הבאה, כתוב {UNDERSTOOD_MARKER}. אם לא, כתוב {RETEACH_MARKER}.]"
-        )
+            f"מספקת כדי להמשיך לפעילות הבאה, כתוב {UNDERSTOOD_MARKER}. אם לא, כתוב {RETEACH_MARKER}."
+        ))
 
     def parse(self, raw: str) -> TeacherOutput:
         feedback, understood = _split_verdict(raw)
