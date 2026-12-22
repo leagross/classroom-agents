@@ -67,4 +67,6 @@ HEAVY_CALL = limit("heavy", 6)
 
 
 def reset() -> None:
+    global _last_sweep
     _hits.clear()
+    _last_sweep = 0.0
