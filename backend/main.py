@@ -390,6 +390,33 @@ def reject_track(track_id: str, req: TrackRejectRequest, request: Request,
         raise _track_error(e)
 
 
+class ProjectRequest(BaseModel):
+    feedback: str = ""
+
+
+@app.post("/api/track/{track_id}/project")
+def define_track_project(track_id: str, req: ProjectRequest, request: Request,
+                         x_anthropic_key: str | None = Header(default=None)):
+    """2.6: design the project that spans the approved track, or revise it."""
+    record = _track_or_404(track_id, request)
+    profile = LearnerProfile.from_dict(record.profile)
+    try:
+        return track_service.define_project(record, profile, x_anthropic_key, req.feedback.strip()).to_dict()
+    except InvalidStateTransitionError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except TrackBuildError as e:
+        raise _track_error(e)
+
+
+@app.post("/api/track/{track_id}/project/approve")
+def approve_track_project(track_id: str, request: Request):
+    record = _track_or_404(track_id, request)
+    try:
+        return track_service.approve_project(record).to_dict()
+    except InvalidStateTransitionError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
 @app.get("/api/syllabus/{syllabus_id}")
 def get_syllabus(syllabus_id: str):
     try:

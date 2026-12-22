@@ -41,7 +41,67 @@ function Unit({ unit, index, uploads }) {
  * the builder (who then re-runs the reviewers), not hand-editing the tree —
  * that keeps every accepted track one that passed the checks.
  */
-export default function TrackReview({ record, busy, error, notice, onApprove, onRevise, onCancel }) {
+function Project({ record, busy, onBuild, onApprove }) {
+  const [changing, setChanging] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const { project } = record;
+  const units = Object.fromEntries(record.track.courses.flatMap((c) => c.units.map((u) => [u.id, u.title])));
+  const final = record.state === "building_presentations";
+
+  async function send() {
+    if (await onBuild(feedback.trim())) { setFeedback(""); setChanging(false); }
+  }
+
+  if (!project || !project.title) {
+    return (
+      <section className="trk-project">
+        <h3>פרויקט מסכם</h3>
+        <p>פרויקט אחד שנבנה לאורך כל המסלול: בכל קורס מוסיפים לו חלק, ובסוף יש משהו להראות.</p>
+        <button className="btn btn-primary" onClick={() => onBuild("")} disabled={busy}>
+          {busy ? "מתכנן פרויקט..." : "תכנן פרויקט מסכם"}
+        </button>
+      </section>
+    );
+  }
+
+  return (
+    <section className="trk-project">
+      <h3>פרויקט מסכם: {project.title}{final && <span className="trk-approved"> אושר</span>}</h3>
+      <p>{project.description}</p>
+      <p className="trk-deliverable"><b>התוצר הסופי:</b> {project.deliverable}</p>
+      <ol className="trk-stages">
+        {project.stages.map((st, i) => (
+          <li key={i}>
+            <span className="trk-stage-unit">אחרי היחידה: {units[st.unit_id] || st.unit_id}</span>
+            <div>{st.task}</div>
+            <div className="trk-stage-out">תוצר: {st.output}</div>
+          </li>
+        ))}
+      </ol>
+      {final ? (
+        <p className="trk-note">הפרויקט אושר. הצעד הבא (מצגות והתחלת הלימוד) עדיין לא מחובר.</p>
+      ) : changing ? (
+        <div className="trk-change">
+          <label>מה לשנות בפרויקט?</label>
+          <textarea value={feedback} onChange={(e) => setFeedback(e.target.value)} rows={3} disabled={busy} />
+          <div className="plan-actions">
+            <button className="btn btn-primary" onClick={send} disabled={busy || !feedback.trim()}>
+              {busy ? "מעדכן ובודק..." : "עדכן את הפרויקט"}
+            </button>
+            <button className="btn btn-ghost" onClick={() => setChanging(false)} disabled={busy}>חזרה</button>
+          </div>
+        </div>
+      ) : (
+        <div className="plan-actions">
+          <button className="btn btn-primary" onClick={onApprove} disabled={busy}>אשר פרויקט</button>
+          <button className="btn btn-ghost" onClick={() => setChanging(true)} disabled={busy}>רוצה לשנות</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function TrackReview({ record, busy, error, notice, onApprove, onRevise, onBuildProject, onApproveProject, onCancel }) {
   const [changing, setChanging] = useState(false);
   const [feedback, setFeedback] = useState("");
   const { track } = record;
@@ -94,9 +154,7 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
       {error && <p className="setup-error track-error">{error}</p>}
 
       {approved ? (
-        <p className="trk-note">
-          המסלול אושר. השלב הבא (פרויקט מסכם וההוראה עצמה) עדיין לא מחובר.
-        </p>
+        <Project record={record} busy={busy} onBuild={onBuildProject} onApprove={onApproveProject} />
       ) : changing ? (
         <div className="trk-change">
           <label>מה לשנות? (למשל: יותר תרגול, להוסיף נושא, לקצר את הקורס השני)</label>

@@ -14,7 +14,9 @@ import db
 from agent_calls import MODEL, get_client
 from agents import GOAL_ANALYSIS_SYSTEM_PROMPT
 from domain.phases.syllabus import SyllabusFlow, SyllabusState
+from domain.state_machine import InvalidStateTransitionError
 from json_utils import extract_json
+from project_builder import build_project
 from track_builder import BuildContext, TrackBuildError, build_reviewed_track, track_from_dict, track_to_dict
 
 MAX_SOURCES = 50
@@ -167,4 +169,28 @@ def reject(record: TrackRecord, feedback: str, profile, api_key=None, reviewers=
         flow.transition_to(SyllabusState.AWAITING_APPROVAL)
     finally:
         _store(record)  # a failed revision is still recorded as "being rebuilt"
+    return record
+
+
+def define_project(record: TrackRecord, profile, api_key=None, feedback: str = "") -> TrackRecord:
+    """2.6. The first call moves the flow into DEFINING_PROJECT (which needs
+    the approved track); later calls revise the project from the student's
+    feedback. A failed build leaves the previous project in place."""
+    flow = record.flow
+    if flow.state is SyllabusState.AWAITING_APPROVAL:
+        flow.transition_to(SyllabusState.DEFINING_PROJECT)
+    elif flow.state is not SyllabusState.DEFINING_PROJECT:
+        raise InvalidStateTransitionError(f"SyllabusFlow: the project cannot be defined in {flow.state}")
+    try:
+        flow.project = build_project(
+            flow.goal, profile, flow.track, api_key,
+            previous=flow.project or None, feedback=feedback)
+    finally:
+        _store(record)
+    return record
+
+
+def approve_project(record: TrackRecord) -> TrackRecord:
+    record.flow.transition_to(SyllabusState.BUILDING_PRESENTATIONS)
+    _store(record)
     return record

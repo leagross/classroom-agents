@@ -36,3 +36,11 @@ export const rejectTrack = (id, feedback) =>
   call(`/api/track/${id}/reject`, {
     method: "POST", headers: authHeaders(), body: JSON.stringify({ feedback }),
   }, "עדכון המסלול נכשל");
+
+export const defineProject = (id, feedback = "") =>
+  call(`/api/track/${id}/project`, {
+    method: "POST", headers: authHeaders(), body: JSON.stringify({ feedback }),
+  }, "בניית הפרויקט נכשלה");
+
+export const approveProject = (id) =>
+  call(`/api/track/${id}/project/approve`, { method: "POST" }, "אישור הפרויקט נכשל");

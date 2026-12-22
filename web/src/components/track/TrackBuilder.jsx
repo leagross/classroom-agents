@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { analyzeGoal, approveTrack, draftTrack, rejectTrack } from "../../lib/api/track";
+import { analyzeGoal, approveProject, approveTrack, defineProject, draftTrack, rejectTrack } from "../../lib/api/track";
 import { getYoutubeKey } from "../../lib/api/youtubeKey";
 import { searchSources } from "../../lib/youtube";
 import { searchReadings } from "../../lib/readings";
@@ -73,6 +73,17 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings }) {
     return !!next;
   }
 
+  async function buildProject(feedback = "") {
+    const next = await submit(() => defineProject(record.id, feedback));
+    if (next) setPreview(next);
+    return !!next;
+  }
+
+  async function approveFinalProject() {
+    const next = await submit(() => approveProject(record.id));
+    if (next) setPreview(next);
+  }
+
   if (record) {
     return (
       <TrackReview
@@ -82,6 +93,8 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings }) {
         notice={notice}
         onApprove={approve}
         onRevise={revise}
+        onBuildProject={buildProject}
+        onApproveProject={approveFinalProject}
         onCancel={cancel}
       />
     );

@@ -34,3 +34,10 @@
 
 .trk-uploads { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; }
 .trk-upload { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+
+.trk-project { border: 1.5px solid var(--p1); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.trk-project h3 { margin: 0; }
+.trk-project p { margin: 0; }
+.trk-stages { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 10px; }
+.trk-stage-unit { font-size: 12px; color: var(--p1); font-weight: 600; }
+.trk-stage-out { font-size: 13px; color: var(--muted); }

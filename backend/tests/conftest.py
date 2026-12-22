@@ -26,6 +26,7 @@ import slides  # noqa: F401,E402
 import syllabus  # noqa: F401,E402
 import track_builder  # noqa: F401,E402
 import track_service  # noqa: F401,E402
+import project_builder  # noqa: F401,E402
 import domain.teacher_actions  # noqa: F401,E402
 
 
@@ -139,3 +140,12 @@ def clean_sessions():
     session_state.SESSIONS.clear()
     yield
     session_state.SESSIONS.clear()
+
+
+@pytest.fixture(autouse=True)
+def offline_reviewers(monkeypatch):
+    """The real link check would go to the network; every test uses one that says yes."""
+    import track_builder as tb
+
+    monkeypatch.setattr(tb, "default_reviewers",
+                        lambda: [tb.review_timing, tb.make_link_reviewer(lambda u: True), tb.review_coverage])

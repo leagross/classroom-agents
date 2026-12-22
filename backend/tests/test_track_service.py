@@ -13,15 +13,6 @@ ANALYSIS = (lambda s, p: "מנתח מטרות" in s,
             json.dumps({"sub_topics": ["מבוא"], "prerequisites": []}))
 
 
-@pytest.fixture(autouse=True)
-def offline_reviewers(monkeypatch):
-    """The real link check would go to the network; use a checker that says yes."""
-    import track_builder as tb
-
-    monkeypatch.setattr(tb, "default_reviewers",
-                        lambda: [tb.review_timing, tb.make_link_reviewer(lambda u: True), tb.review_coverage])
-
-
 @pytest.fixture
 def client():
     track_service.TRACKS.clear()
