@@ -133,6 +133,9 @@ def public_view(unit: Unit, content: dict | None) -> dict:
         out["quiz"] = [{"question": q["question"], "options": q["options"]} for q in content["quiz"]]
         out["quiz_grounded"] = content["quiz_grounded"]
         out["attempts"] = [{"score": a["score"], "total": a["total"]} for a in content["attempts"]]
+        disc = content.get("discussion")
+        out["discussion"] = None if not disc else {
+            "messages": disc["messages"], "student_messages": disc["student_messages"]}
     return out
 
 

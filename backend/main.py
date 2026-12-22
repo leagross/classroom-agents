@@ -32,6 +32,7 @@ from agents import POOL, TEACHER
 from domain.learner import InvalidProfileError, LearnerProfile
 from domain.phases.intake import IntakeFlow, IntakeState
 from domain.project_work import ProjectWorkError
+from unit_discussion import DiscussionError
 from domain.state_machine import InvalidStateTransitionError
 from track_builder import TrackBuildError
 from services.session_repository import lesson_from_row
@@ -458,10 +459,28 @@ def _unit_call(track_id: str, unit_id: str, request: Request, fn):
         raise HTTPException(status_code=404, detail="unit not found")
     except (InvalidStateTransitionError, ProjectWorkError) as e:
         raise HTTPException(status_code=409, detail=str(e))
-    except ValueError as e:
+    except (ValueError, DiscussionError) as e:
         raise HTTPException(status_code=422, detail=str(e))
     except TrackBuildError as e:
         raise _track_error(e)
+
+
+class DiscussionMessage(BaseModel):
+    text: str
+
+
+@app.post("/api/track/{track_id}/unit/{unit_id}/discussion/open")
+def open_track_discussion(track_id: str, unit_id: str, request: Request,
+                          x_anthropic_key: str | None = Header(default=None)):
+    return _unit_call(track_id, unit_id, request,
+                      lambda r: track_service.open_unit_discussion(r, unit_id, x_anthropic_key))
+
+
+@app.post("/api/track/{track_id}/unit/{unit_id}/discussion/message")
+def post_track_discussion(track_id: str, unit_id: str, req: DiscussionMessage, request: Request,
+                          x_anthropic_key: str | None = Header(default=None)):
+    return _unit_call(track_id, unit_id, request,
+                      lambda r: track_service.post_discussion_message(r, unit_id, req.text, x_anthropic_key))
 
 
 @app.get("/api/track/{track_id}/unit/{unit_id}")

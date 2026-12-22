@@ -19,6 +19,7 @@ from json_utils import extract_json
 from domain.project_work import ProjectWork, ProjectWorkError
 from project_builder import build_project, validate_project
 from track_editor import edit_track
+import unit_discussion
 from unit_content import build_unit_content, grade_quiz, public_view
 from project_review import review_submission
 from track_builder import BuildContext, TrackBuildError, build_reviewed_track, track_from_dict, track_to_dict
@@ -284,3 +285,26 @@ def grade_unit_quiz(record: TrackRecord, unit_id: str, answers: list) -> dict:
     result = grade_quiz(content, answers)
     _store(record)
     return result
+
+
+def _content_for(record: TrackRecord, unit_id: str):
+    unit = _unit(record, unit_id)
+    content = record.content.get(unit_id)
+    if content is None:
+        raise ProjectWorkError("היחידה עוד לא נכתבה")
+    return unit, content
+
+
+def open_unit_discussion(record: TrackRecord, unit_id: str, api_key=None) -> dict:
+    unit, content = _content_for(record, unit_id)
+    unit_discussion.open_discussion(unit, content, record.profile, api_key)
+    _store(record)
+    return public_view(unit, content)
+
+
+def post_discussion_message(record: TrackRecord, unit_id: str, text: str, api_key=None) -> dict:
+    unit, content = _content_for(record, unit_id)
+    result = unit_discussion.post_message(unit, content, record.profile, text, api_key)
+    if result["accepted"]:
+        _store(record)
+    return {**result, "unit": public_view(unit, content)}

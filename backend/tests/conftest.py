@@ -30,6 +30,7 @@ import project_builder  # noqa: F401,E402
 import project_review  # noqa: F401,E402
 import track_editor  # noqa: F401,E402
 import unit_content  # noqa: F401,E402
+import unit_discussion  # noqa: F401,E402
 import domain.teacher_actions  # noqa: F401,E402
 
 
