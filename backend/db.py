@@ -14,6 +14,7 @@ import json
 import os
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import OperationalError
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 if DATABASE_URL.startswith("postgres://"):
@@ -118,11 +119,20 @@ def is_enabled() -> bool:
 
 
 def init_db():
+    """Create the tables. If the database can't be reached the app still
+    starts, without persistence, instead of failing to boot: everything in
+    this module already no-ops when there is no engine. The failure is logged
+    loudly, because that mode loses history on every restart."""
+    global _engine
     if not _engine:
         return
-    with _engine.begin() as conn:
-        for stmt in _SCHEMA_STATEMENTS:
-            conn.execute(text(stmt))
+    try:
+        with _engine.begin() as conn:
+            for stmt in _SCHEMA_STATEMENTS:
+                conn.execute(text(stmt))
+    except OperationalError as e:
+        print(f"[db] DATABASE UNREACHABLE — running WITHOUT persistence until restarted: {e}")
+        _engine = None
 
 
 def insert_lesson(
