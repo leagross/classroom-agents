@@ -28,9 +28,8 @@ import slack_bot
 import syllabus
 from agent_calls import TEACHER_REPLAY_DELAY, MissingApiKeyError, word_chunks
 from agents import POOL, TEACHER
-from domain.learner import InvalidProfileError, LearnerProfile
-from domain.phases.intake import IntakeFlow, IntakeState
 from routers.deps import require_profile as _require_profile
+from routers.syllabi import router as syllabi_router
 from routers.tracks import router as tracks_router
 from services.session_repository import lesson_from_row
 
@@ -38,6 +37,7 @@ WEB_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web",
 
 app = FastAPI(title="Classroom of Agents")
 app.include_router(tracks_router)
+app.include_router(syllabi_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -64,17 +64,6 @@ class LessonPlanRequest(BaseModel):
     topic: str
     pool_keys: list[str] | None = None
     profile: dict | None = None  # stage 1's output; required to build a plan
-
-
-class SyllabusRequest(BaseModel):
-    topic: str
-    profile: dict | None = None
-
-
-class CreateSyllabusRequest(BaseModel):
-    topic: str
-    lessons: list[dict]
-    profile: dict | None = None
 
 
 class DiagnosticRequest(BaseModel):
@@ -258,79 +247,6 @@ def delete_session(session_id: str):
     an id that's already gone, or was never persisted, is not an error."""
     session_state.delete_session(session_id)
     return {"ok": True}
-
-
-@app.post("/api/syllabus")
-def create_syllabus_preview(req: SyllabusRequest, x_anthropic_key: str | None = Header(default=None)):
-    """Preview-only, same spirit as POST /api/lesson-plan: breaks a broad
-    topic into a lesson outline (title + summary each) for the user to
-    approve or regenerate, before any syllabus/DB row exists. Each lesson's
-    own full plan is generated separately, lazily, only once started."""
-    profile = _require_profile(req.topic, req.profile)
-    try:
-        lessons = syllabus.generate_syllabus(req.topic, api_key=x_anthropic_key, profile=profile)
-    except syllabus.SyllabusGenerationError as e:
-        raise HTTPException(status_code=502, detail=str(e))
-    return {"topic": req.topic, "lessons": lessons, "profile": profile.to_dict()}
-
-
-@app.post("/api/syllabus/create")
-def create_syllabus(req: CreateSyllabusRequest, request: Request):
-    user = request.session.get("user")
-    user_email = user["email"] if user else None
-    profile = _require_profile(req.topic, req.profile)
-    syl = syllabus.create_syllabus(req.topic, req.lessons, user_email=user_email, profile=profile.to_dict())
-    return syl
-
-
-@app.get("/api/syllabus/{syllabus_id}")
-def get_syllabus(syllabus_id: str):
-    try:
-        return syllabus.get_syllabus(syllabus_id)
-    except KeyError:
-        raise HTTPException(status_code=404, detail="syllabus not found")
-
-
-@app.get("/api/syllabi")
-def list_syllabi(request: Request):
-    user = request.session.get("user")
-    if not user:
-        raise HTTPException(status_code=401, detail="not signed in")
-    return {"syllabi": db.list_syllabi_for_user(user["email"])}
-
-
-@app.post("/api/syllabus/{syllabus_id}/lesson/{lesson_index}/plan")
-def create_syllabus_lesson_plan(
-    syllabus_id: str, lesson_index: int, x_anthropic_key: str | None = Header(default=None)
-):
-    """Generates (preview-only, like POST /api/lesson-plan) the full 5-stage
-    plan for one specific lesson in a syllabus — only called when the
-    student actually starts that lesson, not when the syllabus itself was
-    created."""
-    try:
-        syl = syllabus.get_syllabus(syllabus_id)
-    except KeyError:
-        raise HTTPException(status_code=404, detail="syllabus not found")
-    if not (0 <= lesson_index < len(syl["lessons"])):
-        raise HTTPException(status_code=404, detail="lesson index out of range")
-
-    lesson = syl["lessons"][lesson_index]
-    combined_topic = f"{syl['topic']} — {lesson['title']}"
-    try:
-        pool = session_state.resolve_pool(combined_topic, None)
-        # The profile the syllabus was built for, so this lesson — generated
-        # now, possibly days after the syllabus — is written for that same
-        # student. A syllabus from before intake existed has none.
-        stored = syl.get("profile")
-        profile = LearnerProfile.from_dict({**stored, "topic": combined_topic}) if stored else None
-        plan = lesson_plan.generate_lesson_plan(combined_topic, pool, api_key=x_anthropic_key, profile=profile)
-    except lesson_plan.LessonPlanGenerationError as e:
-        raise HTTPException(status_code=502, detail=str(e))
-    return {
-        "topic": combined_topic,
-        "plan": plan,
-        "pool": [{"key": a.key, "name": a.display_name, "color": a.color} for a in pool],
-    }
 
 
 @app.get("/api/lessons")
@@ -546,7 +462,8 @@ app.include_router(billing.router)
 # React Router can take over — this must stay the LAST route registered,
 # since FastAPI matches routes in registration order and every API route
 # above needs to win first.
-app.mount("/assets", StaticFiles(directory=os.path.join(WEB_DIST, "assets")), name="web-assets")
+if os.path.isdir(os.path.join(WEB_DIST, "assets")):  # absent on a clean checkout that has not run `npm run build`
+    app.mount("/assets", StaticFiles(directory=os.path.join(WEB_DIST, "assets")), name="web-assets")
 
 
 @app.get("/favicon.svg")
