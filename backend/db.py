@@ -475,3 +475,14 @@ def load_track(track_id: str):
             text("SELECT user_email, data FROM tracks WHERE id = :id"), {"id": track_id}
         ).mappings().first()
     return {"user_email": row["user_email"], "data": json.loads(row["data"])} if row else None
+
+
+def list_tracks_for_user(user_email: str, limit: int = 50):
+    if not _engine:
+        return []
+    with _engine.begin() as conn:
+        rows = conn.execute(
+            text("SELECT id, data FROM tracks WHERE user_email = :e ORDER BY updated_at DESC LIMIT :n"),
+            {"e": user_email, "n": limit},
+        ).mappings().all()
+    return [{"id": r["id"], "data": json.loads(r["data"])} for r in rows]

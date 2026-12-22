@@ -363,6 +363,13 @@ def draft_track(req: TrackDraftRequest, request: Request, x_anthropic_key: str |
     return record.to_dict()
 
 
+@app.get("/api/tracks")
+def list_tracks(request: Request, ids: str = ""):
+    """The student's tracks. `ids` is a comma-separated list the browser remembers."""
+    wanted = [i for i in ids.split(",") if i.strip()]
+    return {"tracks": track_service.list_for(_user_email(request), wanted)}
+
+
 @app.get("/api/track/{track_id}")
 def get_track(track_id: str, request: Request):
     return _track_or_404(track_id, request).to_dict()

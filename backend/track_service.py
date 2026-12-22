@@ -54,6 +54,7 @@ class TrackRecord:
             "uploads": [{"id": u["id"], "title": u["title"], "chars": len(u["text"])} for u in self.uploads],
             "work": self.work.to_dict() if self.work else None,
             "last_edit": self.last_edit,
+            "progress": progress(self),
         }
 
     def to_storage(self) -> dict:
@@ -74,6 +75,60 @@ class TrackRecord:
         record.last_edit = d.get("last_edit")
         record.content = d.get("content") or {}
         return record
+
+
+PASS_RATIO = 0.75
+
+
+def progress(record: TrackRecord) -> dict:
+    """Where the student is. A unit counts as done when it was written and read
+    (opened), the quiz was passed at PASS_RATIO or better in some attempt, and
+    the student took part in the discussion at least once. Derived from what
+    is stored, never kept as a separate flag that could disagree with it."""
+    if record.flow.track is None:
+        return {"units": {}, "done_units": 0, "total_units": 0, "next_unit": None}
+    units, next_unit, done = {}, None, 0
+    for course in record.flow.track.courses:
+        for unit in course.units:
+            c = record.content.get(unit.id)
+            best = max((a["score"] / a["total"] for a in c["attempts"]), default=None) if c else None
+            talked = bool(c and c.get("discussion") and c["discussion"]["student_messages"] > 0)
+            passed = best is not None and best >= PASS_RATIO
+            is_done = bool(c) and passed and talked
+            units[unit.id] = {"opened": bool(c), "quiz_best": best, "quiz_passed": passed,
+                              "discussed": talked, "done": is_done}
+            done += is_done
+            if not is_done and next_unit is None:
+                next_unit = unit.id
+    return {"units": units, "done_units": done, "total_units": len(units), "next_unit": next_unit}
+
+
+def summary(record: TrackRecord) -> dict:
+    p = progress(record)
+    t = record.flow.track
+    return {"id": record.id, "title": t.title if t else record.flow.goal, "goal": record.flow.goal,
+            "state": record.flow.state.value, "approved": record.flow.approved,
+            "minutes": t.minutes if t else 0, "done_units": p["done_units"], "total_units": p["total_units"]}
+
+
+def list_for(user_email: str | None, ids: list) -> list:
+    """The student's tracks: everything stored under their account, plus the
+    ids this browser remembers (a visitor without an account has only those).
+    Ids that don't exist or belong to someone else are skipped."""
+    found = {}
+    if user_email:
+        for row in db.list_tracks_for_user(user_email):
+            found[row["id"]] = TrackRecord.from_dict(row["data"], user_email)
+        for r in TRACKS.values():
+            if r.user_email == user_email:
+                found.setdefault(r.id, r)
+    for track_id in ids[:50]:
+        if track_id not in found:
+            try:
+                found[track_id] = get(track_id, user_email)
+            except KeyError:
+                pass
+    return [summary(r) for r in found.values() if r.flow.track is not None]
 
 
 def _store(record: TrackRecord) -> None:
