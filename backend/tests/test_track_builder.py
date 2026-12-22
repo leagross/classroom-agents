@@ -97,3 +97,10 @@ def test_unparseable_coverage_reviewer_is_an_error_not_a_pass(fake_anthropic):
     with pytest.raises(TrackBuildError, match="כיסוי"):
         build_reviewed_track(ctx(), [make_link_reviewer(lambda u: True),
                                       __import__("track_builder").review_coverage])
+
+
+def test_outline_shows_components_so_reviewers_can_see_what_is_taught():
+    from track_builder import outline
+    text = outline(track_from_dict(track_json()))
+    assert "reading: קריאה" in text and "quiz: בוחן" in text
+    assert "נושא הדיון: מבוא" in text

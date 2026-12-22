@@ -89,12 +89,17 @@ def track_to_dict(track: Track) -> dict:
 
 
 def outline(track: Track) -> str:
+    """What a reviewer or reviser sees. It lists each component's title and the
+    topic of each discussion, not just the unit's goal: a sub-topic taught in
+    a reading is covered, and a reviewer shown only goals would say it isn't."""
     lines = [f"מסלול: {track.title}"]
     for c in track.courses:
         lines.append(f"קורס {c.id}: {c.title}")
         for u in c.units:
-            kinds = ", ".join(k.kind.value for k in u.components)
-            lines.append(f"  יחידה {u.id}: {u.title} | מטרה: {u.goal} | עומק: {u.depth} | {u.minutes} דקות | {kinds}")
+            lines.append(f"  יחידה {u.id}: {u.title} | מטרה: {u.goal} | עומק: {u.depth} | {u.minutes} דקות")
+            for k in u.components:
+                topic = f" (נושא הדיון: {k.topic})" if k.topic else ""
+                lines.append(f"    - {k.kind.value}: {k.title}{topic}")
     return "\n".join(lines)
 
 

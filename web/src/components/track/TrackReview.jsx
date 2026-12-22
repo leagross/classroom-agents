@@ -141,7 +141,7 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
               <summary>
                 <span className="trk-course-num">קורס {ci + 1}</span>
                 <span className="trk-course-title">{course.title}</span>
-                <span className="trk-minutes">{course.units.length} יחידות · {formatMinutes(course.minutes)}</span>
+                <span className="trk-minutes">{course.units.length === 1 ? "יחידה אחת" : `${course.units.length} יחידות`} · {formatMinutes(course.minutes)}</span>
               </summary>
               <ul className="trk-units">
                 {course.units.map((u, i) => <Unit key={u.id} unit={u} index={i} uploads={record.uploads || []} />)}
