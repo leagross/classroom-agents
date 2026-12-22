@@ -19,6 +19,7 @@ from json_utils import extract_json
 from domain.project_work import ProjectWork, ProjectWorkError
 from project_builder import build_project, validate_project
 from track_editor import edit_track
+from unit_content import build_unit_content, grade_quiz, public_view
 from project_review import review_submission
 from track_builder import BuildContext, TrackBuildError, build_reviewed_track, track_from_dict, track_to_dict
 
@@ -34,6 +35,7 @@ class TrackRecord:
         self.id, self.user_email, self.flow, self.profile = track_id, user_email, flow, profile
         self.uploads = uploads or []  # [{"id", "title", "text"}] — the student's own material
         self.work: ProjectWork | None = None  # the student doing the project
+        self.content: dict = {}  # unit_id -> written material and quiz (answers stay server-side)
         self.last_edit: dict | None = None  # what the latest edit changed, for the screen
 
     def upload_refs(self) -> list:
@@ -55,7 +57,7 @@ class TrackRecord:
 
     def to_storage(self) -> dict:
         """Everything, including the uploaded text, which the API view leaves out."""
-        return {**self.to_dict(), "uploads": self.uploads}
+        return {**self.to_dict(), "uploads": self.uploads, "content": self.content}
 
     @classmethod
     def from_dict(cls, d: dict, user_email):
@@ -69,6 +71,7 @@ class TrackRecord:
         record = cls(d["id"], user_email, flow, d.get("profile"), d.get("uploads"))
         record.work = ProjectWork.from_dict(d["work"]) if d.get("work") else None
         record.last_edit = d.get("last_edit")
+        record.content = d.get("content") or {}
         return record
 
 
@@ -185,6 +188,8 @@ def edit(record: TrackRecord, instruction: str, profile, api_key=None, reviewers
         raise InvalidStateTransitionError(f"SyllabusFlow: the track can't be edited in {flow.state}")
     result = edit_track(_context(record, profile, api_key), flow.track, instruction, reviewers)
     flow.apply_track_edit(result.track, instruction)
+    for unit_id in result.touched_ids:
+        record.content.pop(unit_id, None)  # written for a unit that no longer reads the same
     project_reset = False
     if flow.project and validate_project(flow.project, flow.track):
         flow.project = {}
@@ -245,3 +250,37 @@ def submit_stage(record: TrackRecord, index: int, text: str, profile, api_key=No
     record.work.record_review(index, text, result["verdict"], result["feedback"], result["met"], result["missing"])
     _store(record)
     return record
+
+
+def _unit(record: TrackRecord, unit_id: str):
+    if record.flow.track is None or not record.flow.approved and record.flow.state is SyllabusState.AWAITING_APPROVAL:
+        raise InvalidStateTransitionError("המסלול עוד לא אושר")
+    for course in record.flow.track.courses:
+        for unit in course.units:
+            if unit.id == unit_id:
+                return unit
+    raise KeyError(unit_id)
+
+
+def unit_view(record: TrackRecord, unit_id: str) -> dict:
+    unit = _unit(record, unit_id)
+    return public_view(unit, record.content.get(unit_id))
+
+
+def generate_unit(record: TrackRecord, unit_id: str, api_key=None) -> dict:
+    """Write the unit's material once; calling again returns what exists."""
+    unit = _unit(record, unit_id)
+    if unit_id not in record.content:
+        record.content[unit_id] = build_unit_content(unit, record.profile, record.uploads, api_key)
+        _store(record)
+    return public_view(unit, record.content[unit_id])
+
+
+def grade_unit_quiz(record: TrackRecord, unit_id: str, answers: list) -> dict:
+    _unit(record, unit_id)
+    content = record.content.get(unit_id)
+    if content is None:
+        raise ProjectWorkError("היחידה עוד לא נכתבה")
+    result = grade_quiz(content, answers)
+    _store(record)
+    return result

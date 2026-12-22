@@ -52,3 +52,14 @@ export const submitStage = (id, index, text) =>
   call(`/api/track/${id}/project/stage/${index}/submit`, {
     method: "POST", headers: authHeaders(), body: JSON.stringify({ text }),
   }, "ההגשה נכשלה");
+
+export const getUnit = (id, unitId) => call(`/api/track/${id}/unit/${unitId}`, {}, "טעינת היחידה נכשלה");
+
+export const generateUnit = (id, unitId) =>
+  call(`/api/track/${id}/unit/${unitId}/content`, { method: "POST", headers: authHeaders() },
+    "כתיבת היחידה נכשלה");
+
+export const gradeUnitQuiz = (id, unitId, answers) =>
+  call(`/api/track/${id}/unit/${unitId}/quiz`, {
+    method: "POST", headers: authHeaders(), body: JSON.stringify({ answers }),
+  }, "בדיקת הבוחן נכשלה");

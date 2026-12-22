@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { KIND, formatMinutes } from "../../lib/trackView";
 import ProjectWorkspace from "./ProjectWorkspace";
+import UnitModal from "./UnitModal";
 import "./TrackReview.css";
 
-function Unit({ unit, index, uploads }) {
+function Unit({ unit, index, uploads, onOpen }) {
   const uploadTitle = (id) => uploads.find((u) => u.id === id)?.title;
   return (
     <li className="trk-unit">
@@ -14,6 +15,7 @@ function Unit({ unit, index, uploads }) {
           <div className="trk-unit-goal">{unit.goal}</div>
         </div>
         <span className="trk-minutes">{formatMinutes(unit.minutes)}</span>
+        {onOpen && <button className="btn btn-ghost trk-open" onClick={() => onOpen(unit.id)}>פתח יחידה</button>}
       </div>
       <ul className="trk-components">
         {unit.components.map((c, i) => (
@@ -124,6 +126,7 @@ function Project({ record, busy, onBuild, onApprove, onStartWork, onSubmitStage 
 export default function TrackReview({ record, busy, error, notice, onApprove, onRevise, onBuildProject, onApproveProject, onStartWork, onSubmitStage, onCancel }) {
   const [changing, setChanging] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const [openUnit, setOpenUnit] = useState(null);
   const { track } = record;
   const approved = record.approved;
 
@@ -162,7 +165,8 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
                 <span className="trk-minutes">{course.units.length === 1 ? "יחידה אחת" : `${course.units.length} יחידות`} · {formatMinutes(course.minutes)}</span>
               </summary>
               <ul className="trk-units">
-                {course.units.map((u, i) => <Unit key={u.id} unit={u} index={i} uploads={record.uploads || []} />)}
+                {course.units.map((u, i) => <Unit key={u.id} unit={u} index={i} uploads={record.uploads || []}
+                  onOpen={approved ? setOpenUnit : null} />)}
               </ul>
             </details>
           </li>
@@ -170,6 +174,7 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
       </ol>
 
       {error && <p className="setup-error track-error">{error}</p>}
+      {openUnit && <UnitModal trackId={record.id} unitId={openUnit} onClose={() => setOpenUnit(null)} />}
 
       {changing ? (
         <div className="trk-change">

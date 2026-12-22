@@ -100,6 +100,11 @@ _BOARD_INSTRUCTION = (
 )
 
 def _teaching_contract(lesson) -> str:
+    learner = (lesson.plan or {}).get("learner") if lesson is not None else None
+    return teaching_contract_for(learner)
+
+
+def teaching_contract_for(learner: dict | None) -> str:
     """The teaching contract, shared by every action that explains material.
 
     The rules that never change: explain before showing, explain every new
@@ -111,7 +116,6 @@ def _teaching_contract(lesson) -> str:
     the beginner's: assume nothing.
     """
     profile = None
-    learner = (lesson.plan or {}).get("learner") if lesson is not None else None
     if learner:
         try:
             profile = LearnerProfile.from_dict(learner)

@@ -171,3 +171,14 @@ def test_failed_edit_leaves_the_record_as_it_was(client, fake_anthropic):
     r = client.post(f"/api/track/{tid}/edit", headers=H, json={"feedback": "x"})
     assert r.status_code == 502
     assert client.get(f"/api/track/{tid}").json() == before
+
+
+def test_edit_discards_content_written_for_changed_units_only(client, fake_anthropic):
+    tid = approved_with_project(client, fake_anthropic)
+    rec = track_service.TRACKS[tid]
+    rec.content = {"u1": {"stale": True}, "other": {"keep": True}}
+    fake_anthropic([editor(ops_reply({"op": "replace_unit", "unit_id": "u1", "unit": unit_json("u1", "מבוא", 10)},
+                                      {"op": "add_unit", "course_id": "c1", "after_unit_id": "u1",
+                                       "unit": unit_json("u7", "נוסף", 5)})), COVERAGE_OK])
+    client.post(f"/api/track/{tid}/edit", headers=H, json={"feedback": "x"})
+    assert "u1" not in rec.content and "other" in rec.content

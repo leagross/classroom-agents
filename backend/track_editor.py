@@ -34,6 +34,7 @@ class EditResult:
     removed: list
     replaced: list
     unchanged_units: int
+    touched_ids: tuple = ()  # units removed or replaced: anything written for them is stale
 
 
 def _find_unit(track: Track, unit_id):
@@ -92,6 +93,10 @@ def apply_operations(track: Track, operations: list) -> None:
 
 def _unit_map(track: Track) -> dict:
     return {u.id: u for c in track.courses for u in c.units}
+
+
+def _unit_dicts(t: Track) -> dict:
+    return {u["id"]: u for c in track_to_dict(t)["courses"] for u in c["units"]}
 
 
 def diff(before: Track, after: Track):
@@ -159,5 +164,7 @@ def edit_track(ctx: BuildContext, track: Track, instruction: str, reviewers=None
         if not issues:
             work.version = track.version + 1
             added, removed, replaced, unchanged = diff(track, work)
-            return EditResult(work, summary, added, removed, replaced, unchanged)
+            before, after = _unit_dicts(track), _unit_dicts(work)
+            touched = tuple(i for i in before if after.get(i) != before[i])
+            return EditResult(work, summary, added, removed, replaced, unchanged, touched)
     raise TrackBuildError("העדכון עדיין לא עומד בבדיקות אחרי כל הסבבים", issues)
