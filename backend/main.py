@@ -46,10 +46,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# SESSION_SECRET should be set explicitly in production (Render env var) so
-# login sessions survive restarts/deploys; falling back to a random secret
-# here only affects local dev, where losing login state on restart is fine.
-app.add_middleware(SessionMiddleware, secret_key=os.environ.get("SESSION_SECRET") or secrets.token_hex(32))
+
+def _session_secret() -> str:
+    """Login sessions are signed with this. A random fallback is fine locally,
+    but in production it would be new on every restart and deploy and log
+    everyone out, so there a missing value stops the server instead."""
+    secret = os.environ.get("SESSION_SECRET")
+    if secret:
+        return secret
+    if os.environ.get("RENDER") or os.environ.get("APP_ENV") == "production":
+        raise RuntimeError("SESSION_SECRET is not set. Set it in the environment (Render: Environment tab) before starting.")
+    return secrets.token_hex(32)
+
+
+app.add_middleware(SessionMiddleware, secret_key=_session_secret())
 
 
 class CreateSessionRequest(BaseModel):
