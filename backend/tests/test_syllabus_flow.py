@@ -55,24 +55,33 @@ def test_no_project_stage_without_approval():
     f.transition_to(S.DEFINING_PROJECT)
 
 
-def test_reject_goes_back_clears_approval_and_keeps_reason():
+def test_edit_reopens_an_approved_track_and_needs_approval_again():
     f = fresh()
-    walk(f, S.AWAITING_APPROVAL)
-    f.approve()
-    f.reject("קצר מדי")
-    assert f.state is S.BUILDING_SYLLABUS
-    assert not f.approved and f.feedback == "קצר מדי"
-    f.transition_to(S.AWAITING_APPROVAL)
+    walk(f, S.BUILDING_PRESENTATIONS)
+    assert f.approved and f.project
+    f.apply_track_edit(valid_track(), "שינוי נושא")
+    assert f.state is S.AWAITING_APPROVAL and not f.approved and f.feedback == "שינוי נושא"
+    assert f.project  # kept; the caller decides if it still fits
     with pytest.raises(InvalidStateTransitionError):
         f.transition_to(S.DEFINING_PROJECT)  # old approval doesn't carry over
+    f.approve()
+    f.transition_to(S.DEFINING_PROJECT)
 
 
-def test_approve_and_reject_only_while_awaiting():
+def test_edit_is_refused_before_a_track_exists_and_validates_the_new_one():
+    f = fresh()
+    with pytest.raises(InvalidStateTransitionError):
+        f.apply_track_edit(valid_track(), "x")
+    walk(f, S.AWAITING_APPROVAL)
+    with pytest.raises(Exception):
+        f.apply_track_edit(Track("t", "x", [Course("c", "c", [])]), "x")
+    assert f.track.courses[0].units  # the old track is still there
+
+
+def test_approve_only_while_awaiting():
     f = fresh()
     with pytest.raises(InvalidStateTransitionError):
         f.approve()
-    with pytest.raises(InvalidStateTransitionError):
-        f.reject("x")
 
 
 def test_full_walk_ends_ready():

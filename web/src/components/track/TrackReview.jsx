@@ -42,6 +42,25 @@ function Unit({ unit, index, uploads }) {
  * the builder (who then re-runs the reviewers), not hand-editing the tree —
  * that keeps every accepted track one that passed the checks.
  */
+function EditSummary({ edit, request }) {
+  const list = (label, items) => items.length > 0 && <li>{label}: {items.join(", ")}</li>;
+  return (
+    <div className="trk-note trk-edit">
+      <b>עודכן לפי הבקשה: ״{request}״</b>
+      {edit.summary && <p>{edit.summary}</p>}
+      <ul>
+        {list("נוספו", edit.added)}
+        {list("הוסרו", edit.removed)}
+        {list("עודכנו", edit.replaced)}
+        <li>לא שונו: {edit.unchanged_units} יחידות</li>
+      </ul>
+      {edit.project_reset && (
+        <p>הפרויקט המסכם כבר לא התאים לשינוי ולכן הוסר. אחרי שתאשר את המסלול אפשר לתכנן אותו מחדש.</p>
+      )}
+    </div>
+  );
+}
+
 function Project({ record, busy, onBuild, onApprove, onStartWork, onSubmitStage }) {
   const [changing, setChanging] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -131,9 +150,7 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
 
       {notice && <p className="trk-note">{notice}</p>}
 
-      {record.feedback && !approved && (
-        <p className="trk-note">עודכן לפי הבקשה שלך: ״{record.feedback}״</p>
-      )}
+      {record.last_edit && <EditSummary edit={record.last_edit} request={record.feedback} />}
 
       <ol className="trk-courses">
         {track.courses.map((course, ci) => (
@@ -154,12 +171,9 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
 
       {error && <p className="setup-error track-error">{error}</p>}
 
-      {approved ? (
-        <Project record={record} busy={busy} onBuild={onBuildProject} onApprove={onApproveProject}
-                 onStartWork={onStartWork} onSubmitStage={onSubmitStage} />
-      ) : changing ? (
+      {changing ? (
         <div className="trk-change">
-          <label>מה לשנות? (למשל: יותר תרגול, להוסיף נושא, לקצר את הקורס השני)</label>
+          <label>מה לשנות? (למשל: להחליף יחידה, להוסיף נושא ולקצר במקום אחר, להסיר קורס)</label>
           <textarea value={feedback} onChange={(e) => setFeedback(e.target.value)} rows={3} disabled={busy} />
           <div className="plan-actions">
             <button className="btn btn-primary" onClick={send} disabled={busy || !feedback.trim()}>
@@ -168,6 +182,16 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
             <button className="btn btn-ghost" onClick={() => setChanging(false)} disabled={busy}>חזרה</button>
           </div>
         </div>
+      ) : approved ? (
+        <>
+          <Project record={record} busy={busy} onBuild={onBuildProject} onApprove={onApproveProject}
+                   onStartWork={onStartWork} onSubmitStage={onSubmitStage} />
+          {!record.work && (
+            <button className="btn btn-ghost" onClick={() => setChanging(true)} disabled={busy}>
+              רוצה לשנות נושאים במסלול
+            </button>
+          )}
+        </>
       ) : (
         <div className="plan-actions">
           <button className="btn btn-primary" onClick={onApprove} disabled={busy}>

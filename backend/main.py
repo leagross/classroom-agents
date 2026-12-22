@@ -376,16 +376,18 @@ def approve_track(track_id: str, request: Request):
         raise HTTPException(status_code=409, detail=str(e))
 
 
-@app.post("/api/track/{track_id}/reject")
-def reject_track(track_id: str, req: TrackRejectRequest, request: Request,
-                 x_anthropic_key: str | None = Header(default=None)):
+@app.post("/api/track/{track_id}/edit")
+def edit_track_route(track_id: str, req: TrackRejectRequest, request: Request,
+                     x_anthropic_key: str | None = Header(default=None)):
+    """Change an existing track (before or after approval) from the student's
+    instruction, touching only what the instruction concerns."""
     if not req.feedback.strip():
         raise HTTPException(status_code=422, detail="צריך לכתוב מה לשנות.")
     record = _track_or_404(track_id, request)
     profile = LearnerProfile.from_dict(record.profile)
     try:
-        return track_service.reject(record, req.feedback.strip(), profile, api_key=x_anthropic_key).to_dict()
-    except InvalidStateTransitionError as e:
+        return track_service.edit(record, req.feedback.strip(), profile, api_key=x_anthropic_key).to_dict()
+    except (InvalidStateTransitionError, ProjectWorkError) as e:
         raise HTTPException(status_code=409, detail=str(e))
     except TrackBuildError as e:
         raise _track_error(e)

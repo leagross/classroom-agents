@@ -89,9 +89,17 @@ class SyllabusFlow(StateMachine):
             raise InvalidStateTransitionError("SyllabusFlow: nothing to approve in this state")
         self.approved = True
 
-    def reject(self, feedback: str) -> None:
-        """Send the proposal back to be rebuilt, remembering why."""
-        if self.state is not SyllabusState.AWAITING_APPROVAL:
-            raise InvalidStateTransitionError("SyllabusFlow: nothing to reject in this state")
+    def apply_track_edit(self, new_track: Track, feedback: str) -> None:
+        """Replace the track with an edited, already-validated one and ask for
+        approval again. This is the one move back: a track can be changed after
+        it was approved, even after its project was set, and everything
+        downstream of the track must then be confirmed again. The project is
+        kept here; whether it still fits is the caller's check."""
+        if self.state not in (SyllabusState.AWAITING_APPROVAL, SyllabusState.DEFINING_PROJECT,
+                              SyllabusState.BUILDING_PRESENTATIONS):
+            raise InvalidStateTransitionError(f"SyllabusFlow: the track can't be edited in {self.state}")
+        new_track.validate()
+        self.track = new_track
         self.feedback = feedback
-        self.transition_to(SyllabusState.BUILDING_SYLLABUS)
+        self.approved = False
+        self.state = SyllabusState.AWAITING_APPROVAL

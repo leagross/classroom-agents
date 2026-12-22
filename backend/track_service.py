@@ -17,7 +17,8 @@ from domain.phases.syllabus import SyllabusFlow, SyllabusState
 from domain.state_machine import InvalidStateTransitionError
 from json_utils import extract_json
 from domain.project_work import ProjectWork, ProjectWorkError
-from project_builder import build_project
+from project_builder import build_project, validate_project
+from track_editor import edit_track
 from project_review import review_submission
 from track_builder import BuildContext, TrackBuildError, build_reviewed_track, track_from_dict, track_to_dict
 
@@ -33,6 +34,7 @@ class TrackRecord:
         self.id, self.user_email, self.flow, self.profile = track_id, user_email, flow, profile
         self.uploads = uploads or []  # [{"id", "title", "text"}] — the student's own material
         self.work: ProjectWork | None = None  # the student doing the project
+        self.last_edit: dict | None = None  # what the latest edit changed, for the screen
 
     def upload_refs(self) -> list:
         """What the builder sees of each upload: where it is and what it starts with."""
@@ -48,6 +50,7 @@ class TrackRecord:
             "track": track_to_dict(f.track) if f.track else None,
             "uploads": [{"id": u["id"], "title": u["title"], "chars": len(u["text"])} for u in self.uploads],
             "work": self.work.to_dict() if self.work else None,
+            "last_edit": self.last_edit,
         }
 
     def to_storage(self) -> dict:
@@ -65,6 +68,7 @@ class TrackRecord:
         )
         record = cls(d["id"], user_email, flow, d.get("profile"), d.get("uploads"))
         record.work = ProjectWork.from_dict(d["work"]) if d.get("work") else None
+        record.last_edit = d.get("last_edit")
         return record
 
 
@@ -164,18 +168,33 @@ def approve(record: TrackRecord) -> TrackRecord:
     return record
 
 
-def reject(record: TrackRecord, feedback: str, profile, api_key=None, reviewers=None) -> TrackRecord:
-    """Rebuild from the student's reason. The flow goes back to building and
-    only returns to approval if the revised track passes the reviewers."""
+def edit(record: TrackRecord, instruction: str, profile, api_key=None, reviewers=None) -> TrackRecord:
+    """Change the track the student already has, from their instruction.
+
+    The flow is only touched once the edited track passed everything, so a
+    failed edit leaves the record exactly as it was. After a successful one
+    the track needs approving again, and the project is kept if it still fits
+    the changed track and dropped, with the reason shown, if it no longer does.
+    Once work on the project has started, editing is refused: stages already
+    submitted are tied to units that an edit could remove."""
+    if record.work is not None:
+        raise ProjectWorkError("אי אפשר לשנות את המסלול אחרי שהתחלת לעבוד על הפרויקט")
     flow = record.flow
-    previous = flow.track
-    flow.reject(feedback)
-    try:
-        flow.track = build_reviewed_track(
-            _context(record, profile, api_key), reviewers, previous=previous, issues=[feedback])
-        flow.transition_to(SyllabusState.AWAITING_APPROVAL)
-    finally:
-        _store(record)  # a failed revision is still recorded as "being rebuilt"
+    if flow.state not in (SyllabusState.AWAITING_APPROVAL, SyllabusState.DEFINING_PROJECT,
+                          SyllabusState.BUILDING_PRESENTATIONS):
+        raise InvalidStateTransitionError(f"SyllabusFlow: the track can't be edited in {flow.state}")
+    result = edit_track(_context(record, profile, api_key), flow.track, instruction, reviewers)
+    flow.apply_track_edit(result.track, instruction)
+    project_reset = False
+    if flow.project and validate_project(flow.project, flow.track):
+        flow.project = {}
+        project_reset = True
+    record.last_edit = {
+        "summary": result.summary, "added": result.added, "removed": result.removed,
+        "replaced": result.replaced, "unchanged_units": result.unchanged_units,
+        "project_reset": project_reset,
+    }
+    _store(record)
     return record
 
 
@@ -198,7 +217,10 @@ def define_project(record: TrackRecord, profile, api_key=None, feedback: str = "
 
 
 def approve_project(record: TrackRecord) -> TrackRecord:
-    record.flow.transition_to(SyllabusState.BUILDING_PRESENTATIONS)
+    flow = record.flow
+    if flow.state is SyllabusState.AWAITING_APPROVAL and flow.approved and flow.project:
+        flow.transition_to(SyllabusState.DEFINING_PROJECT)  # the kept project, after a re-approved edit
+    flow.transition_to(SyllabusState.BUILDING_PRESENTATIONS)
     _store(record)
     return record
 

@@ -28,6 +28,7 @@ import track_builder  # noqa: F401,E402
 import track_service  # noqa: F401,E402
 import project_builder  # noqa: F401,E402
 import project_review  # noqa: F401,E402
+import track_editor  # noqa: F401,E402
 import domain.teacher_actions  # noqa: F401,E402
 
 

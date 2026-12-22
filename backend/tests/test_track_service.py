@@ -46,19 +46,27 @@ def test_failed_build_is_502_with_issues_and_nothing_stored(client, fake_anthrop
     assert not track_service.TRACKS
 
 
-def test_approve_then_reject_flow(client, fake_anthropic):
-    body = draft(client, fake_anthropic, json.dumps(track_json()), json.dumps(track_json())).json()
+def test_approve_then_edit_flow(client, fake_anthropic):
+    import track_editor  # noqa: F401
+    body = draft(client, fake_anthropic, json.dumps(track_json())).json()
     tid = body["id"]
     assert client.post(f"/api/track/{tid}/approve").json()["approved"] is True
-    r = client.post(f"/api/track/{tid}/reject", headers={"X-Anthropic-Key": "k"},
-                    json={"feedback": "יותר מעשי"})
-    assert r.status_code == 200 and r.json()["approved"] is False
-    assert r.json()["state"] == "awaiting_approval" and r.json()["feedback"] == "יותר מעשי"
+    # a harmless edit: replace the one unit with a retitled copy of itself
+    unit = track_json()["courses"][0]["units"][0]
+    unit["title"] = "מבוא מחודש"
+    ops = {"summary": "שיניתי שם", "operations": [{"op": "replace_unit", "unit_id": "u1", "unit": unit}]}
+    fake_anthropic([(lambda s, p: "עורך מסלולי" in s, json.dumps(ops)), COVERAGE_OK])
+    r = client.post(f"/api/track/{tid}/edit", headers={"X-Anthropic-Key": "k"}, json={"feedback": "שנה שם"})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["approved"] is False and out["state"] == "awaiting_approval"
+    assert out["track"]["version"] == 2 and out["track"]["courses"][0]["units"][0]["title"] == "מבוא מחודש"
+    assert out["last_edit"]["replaced"] == ["מבוא מחודש"] and out["last_edit"]["unchanged_units"] == 0
 
 
 def test_unknown_track_404_and_empty_reject_422(client):
     assert client.get("/api/track/nope").status_code == 404
-    assert client.post("/api/track/nope/reject", json={"feedback": " "}).status_code == 422
+    assert client.post("/api/track/nope/edit", json={"feedback": " "}).status_code == 422
 
 
 def test_record_survives_a_round_trip_through_storage(client, fake_anthropic):

@@ -41,3 +41,6 @@
 .trk-stages { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 10px; }
 .trk-stage-unit { font-size: 12px; color: var(--p1); font-weight: 600; }
 .trk-stage-out { font-size: 13px; color: var(--muted); }
+
+.trk-edit ul { margin: 6px 0 0; padding-inline-start: 18px; font-size: 13px; }
+.trk-edit p { margin: 4px 0 0; }

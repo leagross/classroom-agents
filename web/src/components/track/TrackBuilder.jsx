@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { analyzeGoal, approveProject, approveTrack, defineProject, draftTrack, rejectTrack, startProjectWork, submitStage } from "../../lib/api/track";
+import { analyzeGoal, approveProject, approveTrack, defineProject, draftTrack, editTrack, startProjectWork, submitStage } from "../../lib/api/track";
 import { getYoutubeKey } from "../../lib/api/youtubeKey";
 import { searchSources } from "../../lib/youtube";
 import { searchReadings } from "../../lib/readings";
@@ -70,7 +70,7 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings }) {
   }
 
   async function revise(feedback) {
-    const next = await submit(() => rejectTrack(record.id, feedback));
+    const next = await submit(() => editTrack(record.id, feedback));
     if (next) setPreview(next);
     return !!next;
   }

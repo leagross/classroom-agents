@@ -45,28 +45,31 @@ class BuildContext:
 
 # ---- parsing -------------------------------------------------------------
 
+def unit_from_dict(u: dict) -> Unit:
+    unit = Unit(id=str(u.get("id", "")), title=str(u.get("title", "")),
+                goal=str(u.get("goal", "")), depth=u.get("depth", "practical"))
+    for comp in u.get("components", []):
+        url = str(comp.get("url") or "")
+        upload_id = str(comp.get("upload_id") or "")
+        source = Source.WEB if url else Source.UPLOAD if upload_id else Source.GENERATED
+        unit.components.append(Component(
+            kind=ComponentKind(comp.get("kind")), title=str(comp.get("title", "")),
+            source=source, url=url, upload_id=upload_id,
+            topic=str(comp.get("topic") or ""), minutes=int(comp.get("minutes") or 0)))
+    return unit
+
+
+def course_from_dict(c: dict) -> Course:
+    return Course(id=str(c.get("id", "")), title=str(c.get("title", "")),
+                  units=[unit_from_dict(u) for u in c.get("units", [])])
+
+
 def track_from_dict(data: dict) -> Track:
     """Raises CurriculumError / ValueError for anything the model got wrong."""
     if not isinstance(data, dict) or not isinstance(data.get("courses"), list):
         raise ValueError("expected an object with a courses list")
-    courses = []
-    for c in data["courses"]:
-        units = []
-        for u in c.get("units", []):
-            unit = Unit(id=str(u.get("id", "")), title=str(u.get("title", "")),
-                        goal=str(u.get("goal", "")), depth=u.get("depth", "practical"))
-            for comp in u.get("components", []):
-                url = str(comp.get("url") or "")
-                upload_id = str(comp.get("upload_id") or "")
-                source = Source.WEB if url else Source.UPLOAD if upload_id else Source.GENERATED
-                unit.components.append(Component(
-                    kind=ComponentKind(comp.get("kind")), title=str(comp.get("title", "")),
-                    source=source, url=url, upload_id=upload_id,
-                    topic=str(comp.get("topic") or ""), minutes=int(comp.get("minutes") or 0)))
-            units.append(unit)
-        courses.append(Course(id=str(c.get("id", "")), title=str(c.get("title", "")), units=units))
     track = Track(id=str(data.get("id") or "track"), title=str(data.get("title", "")),
-                  courses=courses, requires=data.get("requires") or {})
+                  courses=[course_from_dict(c) for c in data["courses"]], requires=data.get("requires") or {})
     track.validate()
     return track
 
@@ -88,7 +91,7 @@ def track_to_dict(track: Track) -> dict:
     }
 
 
-def outline(track: Track) -> str:
+def outline(track: Track, with_ids: bool = False) -> str:
     """What a reviewer or reviser sees. It lists each component's title and the
     topic of each discussion, not just the unit's goal: a sub-topic taught in
     a reading is covered, and a reviewer shown only goals would say it isn't."""
@@ -99,7 +102,9 @@ def outline(track: Track) -> str:
             lines.append(f"  יחידה {u.id}: {u.title} | מטרה: {u.goal} | עומק: {u.depth} | {u.minutes} דקות")
             for k in u.components:
                 topic = f" (נושא הדיון: {k.topic})" if k.topic else ""
-                lines.append(f"    - {k.kind.value}: {k.title}{topic}")
+                link = f" [{k.url}]" if with_ids and k.url else ""
+                up = f" [קובץ {k.upload_id}]" if with_ids and k.upload_id else ""
+                lines.append(f"    - {k.kind.value}: {k.title}{topic}{link}{up} ({k.minutes} דק׳)")
     return "\n".join(lines)
 
 

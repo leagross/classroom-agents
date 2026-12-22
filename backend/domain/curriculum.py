@@ -147,6 +147,10 @@ class Track:
             raise CurriculumError(f"{self.title}: duplicate course ids")
         for course in self.courses:
             course.validate()
+        unit_ids = [u.id for c in self.courses for u in c.units]
+        if len(set(unit_ids)) != len(unit_ids):
+            # A project stage points at a unit by id, so an id must mean one unit.
+            raise CurriculumError(f"{self.title}: unit ids must be unique across the track")
         for course_id, before in self.requires.items():
             if course_id not in position:
                 raise CurriculumError(f"requirement for unknown course {course_id!r}")

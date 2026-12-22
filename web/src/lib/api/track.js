@@ -32,8 +32,8 @@ export const getTrack = (id) => call("/api/track/" + id, {}, "המסלול לא 
 export const approveTrack = (id) =>
   call(`/api/track/${id}/approve`, { method: "POST" }, "האישור נכשל");
 
-export const rejectTrack = (id, feedback) =>
-  call(`/api/track/${id}/reject`, {
+export const editTrack = (id, feedback) =>
+  call(`/api/track/${id}/edit`, {
     method: "POST", headers: authHeaders(), body: JSON.stringify({ feedback }),
   }, "עדכון המסלול נכשל");
 
