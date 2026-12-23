@@ -6,3 +6,7 @@ venv/
 # React app (web/) — built on every Render deploy via buildCommand, never committed
 web/node_modules/
 web/dist/
+
+# Playwright
+web/test-results/
+web/playwright-report/

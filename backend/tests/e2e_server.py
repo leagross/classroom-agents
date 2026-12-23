@@ -1,0 +1,71 @@
+"""The real app with a scripted model, for the browser (Playwright) tests.
+
+    python tests/e2e_server.py            # port from E2E_PORT, default 8765
+
+Everything is real — routes, state machines, the database-less repository, the
+built web app — except the Anthropic client, which answers from a script keyed
+on the system prompt. Nothing here touches the network.
+"""
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+import uvicorn  # noqa: E402
+
+import agent_calls  # noqa: E402
+import main  # noqa: E402
+import track_builder as tb  # noqa: E402
+from domain.teacher_actions import BOARD_MARKER, UNDERSTOOD_MARKER  # noqa: E402
+from tests.conftest import FakeClient, is_verifier  # noqa: E402
+from tests.helpers import valid_track  # noqa: E402,F401
+from tests.test_discussion import Talk  # noqa: E402
+from tests.test_orchestrator_pipeline import PLAN  # noqa: E402
+from tests.test_project import ONE_UNIT, project  # noqa: E402
+from tests.test_track_service import ANALYSIS  # noqa: E402
+from tests.test_unit_content import Script, rich_track  # noqa: E402
+
+REVIEW = json.dumps({"verdict": "accepted", "met": ["הוגש קוד"], "missing": [], "feedback": "יפה מאוד"})
+
+
+# First match wins, so the live-lesson rules go first: the track/unit/discussion
+# helpers below also answer "the teacher" generically and would shadow them.
+LESSON_RULES = [
+    (is_verifier, "תקין"),
+    (lambda s, p: '"המורה" בכיתה' in s and "שאלת הבדיקה" in p and "אחת מהשתיים" in p,
+     f"כל הכבוד, הבנת.\n{UNDERSTOOD_MARKER}"),
+    (lambda s, p: '"המורה" בכיתה' in s and "במהלך דיון" not in p and "נושא הדיון" not in p,
+     f"זה ההסבר של המורה.\n{BOARD_MARKER}\n• נקודה מרכזית"),
+]
+
+SCRIPT = [
+    *LESSON_RULES,
+    ANALYSIS,
+    (lambda s, p: "בונה מסלולי" in s, json.dumps(rich_track())),
+    (lambda s, p: "מבקר כיסוי" in s, json.dumps({"issues": []})),
+    (lambda s, p: "מתכנן פרויקט" in s, json.dumps(project(ONE_UNIT))),
+    (lambda s, p: "בודק הגשות" in s, REVIEW),
+    (lambda s, p: "מתכנן מערכי שיעור" in s, json.dumps(PLAN)),
+    *Script().rules(),
+    *Talk().rules()[1:],
+    (lambda s, p: True, "תגובה של תלמיד מהכיתה."),
+]
+
+
+def install_fake_model():
+    client = FakeClient(SCRIPT)
+    stub = lambda api_key=None: client  # noqa: E731
+    original = agent_calls.get_client
+    import sys as _sys
+    for module in list(_sys.modules.values()):
+        if module is not None and getattr(module, "get_client", None) is original:
+            module.get_client = stub
+    # No link-liveness check: the links in the scripted track are not real.
+    tb.default_reviewers = lambda: [tb.review_coverage]
+
+
+if __name__ == "__main__":
+    install_fake_model()
+    uvicorn.run(main.app, port=int(os.environ.get("E2E_PORT", "8765")), log_level="warning")
