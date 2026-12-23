@@ -1,0 +1,35 @@
+{
+  "_about": "The events of the lesson SSE streams (POST /api/message/stream and /api/session/{id}/continue/stream), one JSON object per `data:` line. The server (backend/orchestrator.py) produces them and the client (web/src/hooks/useClassroomStream.js, useLessonAutoplay.js) consumes them. Both sides are tested against this file: change an event here, and the tests of whichever side was not updated fail.",
+  "events": {
+    "start": {
+      "doc": "An agent begins speaking.",
+      "required": { "key": "string", "name": "string", "color": "string" },
+      "optional": { "replay": "boolean" }
+    },
+    "token": {
+      "doc": "A piece of the current agent's text.",
+      "required": { "text": "string" }
+    },
+    "end": {
+      "doc": "The current agent finished speaking.",
+      "required": {}
+    },
+    "board": {
+      "doc": "Short notes the teacher chose to write on the board; never the spoken text.",
+      "required": { "text": "string" }
+    },
+    "done": {
+      "doc": "The turn is over. Tells autoplay whether to keep going.",
+      "required": {
+        "continue": "boolean",
+        "awaiting_user": "boolean",
+        "activity_index": "integer",
+        "teacher_mode": "string"
+      }
+    },
+    "error": {
+      "doc": "The turn failed. Delivered as an event because the HTTP 200 is already sent.",
+      "required": { "detail": "string" }
+    }
+  }
+}
