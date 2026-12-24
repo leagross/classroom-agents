@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Pinned in backend/requirements.txt: a weekly pull request per bump lets CI
+  # (pytest + e2e) judge it before it reaches a deploy.
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

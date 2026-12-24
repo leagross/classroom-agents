@@ -1,0 +1,13 @@
+# Direct dependencies, unpinned. requirements.txt is the locked result.
+fastapi
+uvicorn[standard]
+anthropic
+pydantic
+slack_sdk
+python-multipart
+sqlalchemy
+psycopg2-binary
+authlib
+itsdangerous
+stripe
+pytest
