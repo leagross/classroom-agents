@@ -12,6 +12,7 @@ from domain.learner import LearnerProfile
 from domain.project_work import ProjectWorkError
 from domain.state_machine import InvalidStateTransitionError
 from track_builder import TrackBuildError
+from upload_check import NotTextError
 from unit_discussion import DiscussionError
 
 router = APIRouter()
@@ -78,6 +79,8 @@ def draft_track(req: TrackDraftRequest, request: Request, x_anthropic_key: str |
                                      sub_topics=req.sub_topics, prerequisites=req.prerequisites)
     except TrackBuildError as e:
         raise _track_error(e)
+    except NotTextError as e:  # refused before any model call, so it costs nothing
+        raise HTTPException(status_code=422, detail=str(e))
     return record.to_dict()
 
 

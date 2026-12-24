@@ -20,6 +20,7 @@ from domain.project_work import ProjectWork, ProjectWorkError
 from project_builder import build_project, validate_project
 from track_editor import edit_track
 import unit_discussion
+from upload_check import NotTextError, require_text  # noqa: F401 — NotTextError is re-exported for the routes
 import usage
 from usage import Usage
 from unit_content import build_unit_content, grade_quiz, public_view
@@ -198,13 +199,16 @@ def analyze_goal(goal: str, profile, api_key: str | None) -> tuple[list, list]:
 
 
 def clean_uploads(uploads) -> list:
-    """Assign ids and cap size. Only text goes through; anything else is
-    ignored rather than guessed at."""
+    """Assign ids and cap size. Only text goes through. Empty entries are
+    ignored; one whose content is not text (a PDF renamed .txt) raises
+    NotTextError naming it, because dropping it silently would leave the
+    student wondering why their material was not used."""
     out = []
     for u in (uploads or [])[:MAX_UPLOADS]:
         text = u.get("text") if isinstance(u, dict) else None
         if isinstance(text, str) and text.strip():
             title = str(u.get("title") or "קובץ ללא שם").strip()[:200]
+            require_text(title, text)
             out.append({"id": uuid.uuid4().hex[:8], "title": title, "text": text[:MAX_UPLOAD_CHARS]})
     return out
 
