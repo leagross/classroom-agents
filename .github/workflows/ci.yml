@@ -63,7 +63,7 @@ jobs:
       # Real server, real browser, scripted model (backend/tests/e2e_server.py): no network, no key.
       - run: npm run e2e
         working-directory: web
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
