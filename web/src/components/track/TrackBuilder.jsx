@@ -1,3 +1,4 @@
+import CostEstimate from "./CostEstimate";
 import { useState } from "react";
 import { analyzeGoal, draftTrack } from "../../lib/api/track";
 import { getYoutubeKey } from "../../lib/api/youtubeKey";
@@ -100,6 +101,8 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
         ))}
         {fileProblems.map((p, i) => <p role="alert" className="setup-error" key={i}>{p}</p>)}
       </div>
+
+      <CostEstimate minutes={intake.time_budget_minutes} uploads={files.length} />
 
       {error && <p role="alert" className="setup-error track-error">{error}</p>}
       {loading && <p className="intake-hint">זה יכול לקחת כמה דקות.</p>}

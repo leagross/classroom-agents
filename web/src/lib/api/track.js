@@ -75,3 +75,7 @@ export const sendDiscussionMessage = (id, unitId, text) =>
   call(`/api/track/${id}/unit/${unitId}/discussion/message`, {
     method: "POST", headers: authHeaders(), body: JSON.stringify({ text }),
   }, "שליחת ההודעה נכשלה");
+
+/** A price range before anything is built (no model call, no key). */
+export const estimateTrackCost = (minutes, uploads = 0) =>
+  call(`/api/track/estimate?minutes=${minutes}&uploads=${uploads}`, {}, "לא ניתן היה להעריך עלות");

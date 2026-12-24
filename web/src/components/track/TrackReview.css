@@ -44,3 +44,6 @@
 
 .trk-edit ul { margin: 6px 0 0; padding-inline-start: 18px; font-size: 13px; }
 .trk-edit p { margin: 4px 0 0; }
+.cost-estimate { margin: 14px 0; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); font-size: 13px; }
+.cost-estimate ul { margin: 6px 0; padding-inline-start: 18px; }
+.cost-estimate p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }

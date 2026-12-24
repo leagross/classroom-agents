@@ -6,3 +6,13 @@ export function formatUsage(usage) {
   const cost = usage.cost_usd == null ? "" : ` · כ-$${usage.cost_usd < 0.01 ? "<0.01" : usage.cost_usd.toFixed(2)}`;
   return `${k} טוקנים${cost} (הערכה)`;
 }
+
+const money = (v) => (v == null ? null : v < 0.01 ? "<$0.01" : `$${v.toFixed(2)}`);
+
+/** "$0.13–$0.81", or tokens when a model has no known price. */
+export function formatRange(low, high) {
+  const a = money(low.cost_usd), b = money(high.cost_usd);
+  if (a && b) return a === b ? (a.startsWith("<") ? a : `כ-${a}`) : `${a}–${b}`;
+  const k = (n) => (n >= 1000 ? `${Math.round(n / 1000)}K` : String(n));
+  return `${k(low.input_tokens + low.output_tokens)}–${k(high.input_tokens + high.output_tokens)} טוקנים`;
+}

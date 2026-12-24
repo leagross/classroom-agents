@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { formatUsage } from "./usage";
+import { formatRange, formatUsage } from "./usage";
+
+describe("formatRange", () => {
+  it("shows a dollar range, collapsing an equal one", () => {
+    expect(formatRange({ cost_usd: 0.13 }, { cost_usd: 0.81 })).toBe("$0.13–$0.81");
+    expect(formatRange({ cost_usd: 0.5 }, { cost_usd: 0.5 })).toBe("כ-$0.50");
+    expect(formatRange({ cost_usd: 0.001 }, { cost_usd: 0.004 })).toBe("<$0.01");
+  });
+  it("falls back to tokens for a model with no known price", () => {
+    const low = { cost_usd: null, input_tokens: 4000, output_tokens: 1000 };
+    const high = { cost_usd: null, input_tokens: 40000, output_tokens: 10000 };
+    expect(formatRange(low, high)).toBe("5K–50K טוקנים");
+  });
+});
 
 describe("formatUsage", () => {
   it("shows nothing before the first call", () => {

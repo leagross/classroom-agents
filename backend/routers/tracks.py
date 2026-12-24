@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+import cost_estimate
 import track_service
 from routers.deps import ApiKey
 from routers.rate_limit import HEAVY_CALL, MODEL_CALL
@@ -43,6 +44,14 @@ def _track_or_404(track_id: str, request: Request):
 
 def _track_error(e: TrackBuildError):
     return HTTPException(status_code=502, detail={"message": str(e), "issues": e.issues})
+
+
+@router.get("/api/track/estimate")
+def estimate_track_cost(minutes: int, uploads: int = 0):
+    """A price range before anything is built. No model call, so no key and no limit."""
+    if minutes < 30:
+        raise HTTPException(status_code=422, detail="תקציב הזמן קטן מדי להערכה.")
+    return cost_estimate.estimate(minutes, max(0, min(uploads, 20)))
 
 
 @router.post("/api/track/analyze", dependencies=[MODEL_CALL])

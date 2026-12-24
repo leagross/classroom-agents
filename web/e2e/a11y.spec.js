@@ -32,7 +32,9 @@ test("the pages have no automatically detectable WCAG A/AA problems", async ({ p
 test("every screen of a course, in the states a student really sees, passes the same checks", async ({ page }) => {
   await page.goto("/courses/new");
   await page.getByPlaceholder(/מפתח AI/).fill("AI");
-  await audit(page, "new course form");
+  await page.getByRole("button", { name: "5 שעות" }).click();
+  await expect(page.getByRole("note")).toContainText("בניית המסלול: $");
+  await audit(page, "new course form with the estimate");
   await page.getByRole("button", { name: "5 שעות" }).click();
   await page.locator(".intake-chip", { hasText: "שימושי" }).click();
   await page.locator(".intake-chip", { hasText: "מתחיל" }).click();
