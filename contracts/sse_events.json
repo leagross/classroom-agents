@@ -3,12 +3,20 @@
   "events": {
     "start": {
       "doc": "An agent begins speaking.",
-      "required": { "key": "string", "name": "string", "color": "string" },
-      "optional": { "replay": "boolean" }
+      "required": {
+        "key": "string",
+        "name": "string",
+        "color": "string"
+      },
+      "optional": {
+        "replay": "boolean"
+      }
     },
     "token": {
       "doc": "A piece of the current agent's text.",
-      "required": { "text": "string" }
+      "required": {
+        "text": "string"
+      }
     },
     "end": {
       "doc": "The current agent finished speaking.",
@@ -16,20 +24,27 @@
     },
     "board": {
       "doc": "Short notes the teacher chose to write on the board; never the spoken text.",
-      "required": { "text": "string" }
+      "required": {
+        "text": "string"
+      }
     },
     "done": {
-      "doc": "The turn is over. Tells autoplay whether to keep going.",
+      "doc": "The turn is over. Tells autoplay whether to keep going. `usage` is what the lesson has cost so far: {input_tokens, output_tokens, calls, cost_usd (null when a model has no known price), estimate: true}.",
       "required": {
         "continue": "boolean",
         "awaiting_user": "boolean",
         "activity_index": "integer",
         "teacher_mode": "string"
+      },
+      "optional": {
+        "usage": "object"
       }
     },
     "error": {
       "doc": "The turn failed. Delivered as an event because the HTTP 200 is already sent.",
-      "required": { "detail": "string" }
+      "required": {
+        "detail": "string"
+      }
     }
   }
 }

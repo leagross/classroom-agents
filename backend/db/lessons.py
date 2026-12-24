@@ -69,6 +69,7 @@ def update_lesson_plan_state(
     teacher_mode: str | None = None,
     resume_mode: str | None = None,
     homework_delivered: bool = False,
+    usage: dict | None = None,
 ):
     """awaiting_user is still written even though teacher_mode now subsumes
     it, because it's read directly by main._lesson_status, the dashboard
@@ -80,11 +81,12 @@ def update_lesson_plan_state(
             text(
                 "UPDATE lessons SET activity_index = :ai, autonomous_turns_used = :atu, "
                 "awaiting_user = :au, teacher_mode = :tm, resume_mode = :rm, "
-                "homework_delivered = :hd WHERE id = :id"
+                "homework_delivered = :hd, usage = :usage WHERE id = :id"
             ),
             {
                 "ai": activity_index, "atu": autonomous_turns_used, "au": awaiting_user,
                 "tm": teacher_mode, "rm": resume_mode, "hd": homework_delivered,
+                "usage": json.dumps(usage) if usage else None,
                 "id": lesson_id,
             },
         )
@@ -128,6 +130,7 @@ def list_lessons_for_user(user_email: str, limit: int = 20):
         lessons = [dict(r) for r in rows]
         for lesson in lessons:
             lesson["plan"] = json.loads(lesson["plan"]) if lesson.get("plan") else None
+        lesson["usage"] = json.loads(lesson["usage"]) if lesson.get("usage") else None
         return lessons
 
 
@@ -140,7 +143,7 @@ def load_lesson(lesson_id: str):
                 "SELECT topic, pool_keys, round_count, pool_turn_index, next_jester_round, "
                 "plan, activity_index, autonomous_turns_used, awaiting_user, "
                 "teacher_mode, resume_mode, homework_delivered, "
-                "syllabus_id, syllabus_lesson_index "
+                "syllabus_id, syllabus_lesson_index, usage "
                 "FROM lessons WHERE id = :id"
             ),
             {"id": lesson_id},

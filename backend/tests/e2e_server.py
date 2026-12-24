@@ -58,7 +58,10 @@ SCRIPT = [
 
 def install_fake_model():
     client = FakeClient(SCRIPT)
-    stub = lambda api_key=None: client  # noqa: E731
+    import usage
+
+    metered_client = usage.metered(client)
+    stub = lambda api_key=None: metered_client  # noqa: E731
     original = agent_calls.get_client
     import sys as _sys
     for module in list(_sys.modules.values()):

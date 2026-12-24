@@ -30,6 +30,8 @@ STATEMENTS = [
     "ALTER TABLE lessons ADD COLUMN IF NOT EXISTS teacher_mode TEXT",
     "ALTER TABLE lessons ADD COLUMN IF NOT EXISTS resume_mode TEXT",
     "ALTER TABLE lessons ADD COLUMN IF NOT EXISTS homework_delivered BOOLEAN NOT NULL DEFAULT false",
+    # Token usage so far, as JSON (usage.py). NULL for lessons from before it existed.
+    "ALTER TABLE lessons ADD COLUMN IF NOT EXISTS usage TEXT",
     """
     CREATE TABLE IF NOT EXISTS tracks (
         id TEXT PRIMARY KEY,

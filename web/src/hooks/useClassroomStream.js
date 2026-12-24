@@ -18,6 +18,7 @@ const initialState = {
   streaming: null, // { name, color, text } — the reply currently arriving
   waiting: false, // request sent, nothing has come back yet
   teacherMode: null,
+  usage: null,
 };
 
 function reducer(state, action) {
@@ -52,7 +53,7 @@ function reducer(state, action) {
     }
 
     case "done":
-      return { ...state, waiting: false, teacherMode: action.teacherMode ?? state.teacherMode };
+      return { ...state, waiting: false, teacherMode: action.teacherMode ?? state.teacherMode, usage: action.usage ?? state.usage };
 
     case "error":
       // Drop the partial reply rather than leaving it on screen as if the
@@ -100,7 +101,7 @@ export default function useClassroomStream({ onBoardNotes, onSpoken, onApiKeyErr
           break;
         case "done":
           doneEvent = evt;
-          dispatch({ type: "done", teacherMode: evt.teacher_mode });
+          dispatch({ type: "done", teacherMode: evt.teacher_mode, usage: evt.usage });
           break;
         case "error":
           dispatch({ type: "error" });

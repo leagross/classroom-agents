@@ -17,6 +17,7 @@ import db
 from agents import AGENTS_BY_KEY, CONNECTOR, DEEP_DIVER, POOL, SIMPLIFIER, STUDENT_DANI
 from domain.lesson import Lesson
 from services.session_repository import SessionRepository, lesson_from_row
+from usage import Usage
 
 JESTER_EVERY_MIN = 3
 JESTER_EVERY_MAX = 4
@@ -56,6 +57,8 @@ class Session:
     # them after a restart costs one model call, while a DB column for them
     # would have to be migrated and kept in step with the plan.
     slides_by_activity: dict = field(default_factory=dict)
+    # What this lesson has cost so far (tokens per model); see usage.py.
+    usage: Usage = field(default_factory=Usage)
 
     def transcript_text(self):
         lines = [f"נושא השיעור: {self.topic}"]
@@ -155,6 +158,7 @@ def get_session(session_id: str) -> Session:
         lesson=lesson_from_row(row),
         syllabus_id=row.get("syllabus_id"),
         syllabus_lesson_index=row.get("syllabus_lesson_index"),
+        usage=Usage.from_dict(row.get("usage")),
     )
     for msg_row in repository.load_messages(session_id):
         session.history.append(

@@ -20,6 +20,8 @@ from domain.project_work import ProjectWork, ProjectWorkError
 from project_builder import build_project, validate_project
 from track_editor import edit_track
 import unit_discussion
+import usage
+from usage import Usage
 from unit_content import build_unit_content, grade_quiz, public_view
 from project_review import review_submission
 from track_builder import BuildContext, TrackBuildError, build_reviewed_track, track_from_dict, track_to_dict
@@ -38,6 +40,7 @@ class TrackRecord:
         self.work: ProjectWork | None = None  # the student doing the project
         self.content: dict = {}  # unit_id -> written material and quiz (answers stay server-side)
         self.last_edit: dict | None = None  # what the latest edit changed, for the screen
+        self.usage = Usage()  # what building and running this track has cost the student's key
 
     def upload_refs(self) -> list:
         """What the builder sees of each upload: where it is and what it starts with."""
@@ -55,11 +58,12 @@ class TrackRecord:
             "work": self.work.to_dict() if self.work else None,
             "last_edit": self.last_edit,
             "progress": progress(self),
+            "usage": self.usage.summary(),
         }
 
     def to_storage(self) -> dict:
         """Everything, including the uploaded text, which the API view leaves out."""
-        return {**self.to_dict(), "uploads": self.uploads, "content": self.content}
+        return {**self.to_dict(), "uploads": self.uploads, "content": self.content, "usage_raw": self.usage.to_dict()}
 
     @classmethod
     def from_dict(cls, d: dict, user_email):
@@ -74,10 +78,27 @@ class TrackRecord:
         record.work = ProjectWork.from_dict(d["work"]) if d.get("work") else None
         record.last_edit = d.get("last_edit")
         record.content = d.get("content") or {}
+        record.usage = Usage.from_dict(d.get("usage_raw"))
         return record
 
 
 PASS_RATIO = 0.75
+
+
+def _costs_money(fn):
+    """Everything the model is asked while `fn` runs is counted on the record
+    itself, so `_store` inside `fn` saves it too. The first argument is the record."""
+
+    def wrapper(record, *args, **kwargs):
+        token = usage.activate(record.usage)
+        try:
+            return fn(record, *args, **kwargs)
+        finally:
+            usage.deactivate(token)
+
+    wrapper.__name__ = fn.__name__
+    wrapper.__doc__ = fn.__doc__
+    return wrapper
 
 
 def progress(record: TrackRecord) -> dict:
@@ -203,7 +224,14 @@ def draft(goal: str, profile, user_email, sources=None, uploads=None, api_key=No
     """2.1 -> 2.5. Raises TrackBuildError if the track can't be made to pass."""
     flow = SyllabusFlow()
     record = TrackRecord(str(uuid.uuid4()), user_email, flow, profile.to_dict(), clean_uploads(uploads))
+    token = usage.activate(record.usage)  # a draft that fails is never stored, so its cost is only in the log
+    try:
+        return _draft_into(record, flow, goal, profile, sources, api_key, reviewers, sub_topics, prerequisites)
+    finally:
+        usage.deactivate(token)
 
+
+def _draft_into(record, flow, goal, profile, sources, api_key, reviewers, sub_topics, prerequisites) -> TrackRecord:
     flow.goal = goal.strip()
     flow.sub_topics = clean_topics(sub_topics)
     flow.prerequisites = list(prerequisites or [])
@@ -227,6 +255,7 @@ def approve(record: TrackRecord) -> TrackRecord:
     return record
 
 
+@_costs_money
 def edit(record: TrackRecord, instruction: str, profile, api_key=None, reviewers=None) -> TrackRecord:
     """Change the track the student already has, from their instruction.
 
@@ -259,6 +288,7 @@ def edit(record: TrackRecord, instruction: str, profile, api_key=None, reviewers
     return record
 
 
+@_costs_money
 def define_project(record: TrackRecord, profile, api_key=None, feedback: str = "") -> TrackRecord:
     """2.6. The first call moves the flow into DEFINING_PROJECT (which needs
     the approved track); later calls revise the project from the student's
@@ -297,6 +327,7 @@ def start_project_work(record: TrackRecord) -> TrackRecord:
     return record
 
 
+@_costs_money
 def submit_stage(record: TrackRecord, index: int, text: str, profile, api_key=None) -> TrackRecord:
     """Review a submission and record the result. The review runs first and
     state changes only after it succeeded, so a failure loses nothing."""
@@ -323,6 +354,7 @@ def unit_view(record: TrackRecord, unit_id: str) -> dict:
     return public_view(unit, record.content.get(unit_id))
 
 
+@_costs_money
 def generate_unit(record: TrackRecord, unit_id: str, api_key=None) -> dict:
     """Write the unit's material once; calling again returns what exists."""
     unit = _unit(record, unit_id)
@@ -350,6 +382,7 @@ def _content_for(record: TrackRecord, unit_id: str):
     return unit, content
 
 
+@_costs_money
 def open_unit_discussion(record: TrackRecord, unit_id: str, api_key=None) -> dict:
     unit, content = _content_for(record, unit_id)
     unit_discussion.open_discussion(unit, content, record.profile, api_key)
@@ -357,6 +390,7 @@ def open_unit_discussion(record: TrackRecord, unit_id: str, api_key=None) -> dic
     return public_view(unit, content)
 
 
+@_costs_money
 def post_discussion_message(record: TrackRecord, unit_id: str, text: str, api_key=None) -> dict:
     unit, content = _content_for(record, unit_id)
     result = unit_discussion.post_message(unit, content, record.profile, text, api_key)

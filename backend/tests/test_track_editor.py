@@ -170,7 +170,10 @@ def test_failed_edit_leaves_the_record_as_it_was(client, fake_anthropic):
     fake_anthropic([editor(bad, bad, bad, bad, bad, bad)])
     r = client.post(f"/api/track/{tid}/edit", headers=H, json={"feedback": "x"})
     assert r.status_code == 502
-    assert client.get(f"/api/track/{tid}").json() == before
+    after = client.get(f"/api/track/{tid}").json()
+    # The attempts that failed still cost the student tokens, and the record says so.
+    assert after.pop("usage")["calls"] > before.pop("usage")["calls"]
+    assert after == before
 
 
 def test_edit_discards_content_written_for_changed_units_only(client, fake_anthropic):

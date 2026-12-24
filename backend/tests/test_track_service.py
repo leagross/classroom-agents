@@ -72,7 +72,7 @@ def test_unknown_track_404_and_empty_reject_422(client):
 def test_record_survives_a_round_trip_through_storage(client, fake_anthropic):
     tid = draft(client, fake_anthropic, json.dumps(track_json())).json()["id"]
     original = track_service.TRACKS[tid]
-    restored = track_service.TrackRecord.from_dict(original.to_dict(), None)
+    restored = track_service.TrackRecord.from_dict(original.to_storage(), None)
     assert restored.to_dict() == original.to_dict()
 
 

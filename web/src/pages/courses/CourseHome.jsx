@@ -1,4 +1,5 @@
 import { Link, Navigate, useParams } from "react-router-dom";
+import UsageNote from "../../components/UsageNote";
 import Progress from "../../components/Progress";
 import usePageTitle from "../../hooks/usePageTitle";
 import CoursesLayout from "../../components/track/CoursesLayout";
@@ -23,6 +24,7 @@ export default function CourseHome() {
     <CoursesLayout sidebar={<CourseNav record={record} />}>
       <h1>{track.title}</h1>
       <p className="cp-muted">{track.courses.length} קורסים · {formatMinutes(track.minutes)} · {progress.done_units} מתוך {progress.total_units} יחידות הושלמו</p>
+      <UsageNote usage={record.usage} label="עלות בניית הקורס והלמידה בו" />
       <Progress done={progress.done_units} total={progress.total_units} label="התקדמות בקורס" />
       {next ? (
         <Link className="btn btn-primary" to={`/courses/${id}/unit/${next}`}>

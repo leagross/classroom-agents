@@ -9,7 +9,7 @@ import useClassroomStream from "./useClassroomStream";
 
 const EVENTS = contract.events;
 const fieldsOf = (type) => ({ ...EVENTS[type].required, ...(EVENTS[type].optional || {}) });
-const SAMPLE = { string: "דוגמה", boolean: true, integer: 2 };
+const SAMPLE = { string: "דוגמה", boolean: true, integer: 2, object: { input_tokens: 10, output_tokens: 5, calls: 1, cost_usd: 0.001, estimate: true } };
 const sample = (type) => ({ type, ...Object.fromEntries(Object.entries(fieldsOf(type)).map(([k, t]) => [k, SAMPLE[t]])) });
 
 // What the client reads from each event. Kept here, next to the checks, so
@@ -18,7 +18,7 @@ const READS = {
   start: ["name", "color"],
   token: ["text"],
   board: ["text"],
-  done: ["teacher_mode", "activity_index", "continue"],
+  done: ["teacher_mode", "activity_index", "continue", "usage"],
   error: ["detail"],
 };
 

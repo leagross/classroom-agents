@@ -41,18 +41,30 @@ class FakeTextBlock:
         self.text = text
 
 
+class FakeUsage:
+    """Tokens roughly proportional to the text, so cost tests have real numbers."""
+
+    def __init__(self, prompt, text):
+        self.input_tokens = max(1, len(prompt) // 4)
+        self.output_tokens = max(1, len(text) // 4)
+
+
 class FakeResponse:
-    def __init__(self, text):
+    def __init__(self, text, prompt=""):
         self.content = [FakeTextBlock(text)]
         self.stop_reason = "end_turn"
-        self.usage = None
+        self.usage = FakeUsage(prompt, text)
 
 
 class FakeStream:
     """Context manager matching anthropic's messages.stream() surface."""
 
-    def __init__(self, text):
+    def __init__(self, text, prompt=""):
         self._text = text
+        self._prompt = prompt
+
+    def get_final_message(self):
+        return FakeResponse(self._text, self._prompt)
 
     def __enter__(self):
         return self
@@ -79,10 +91,10 @@ class FakeMessages:
         return "תגובה כללית."
 
     def create(self, model=None, max_tokens=None, system=None, messages=None, **kwargs):
-        return FakeResponse(self._reply_for(system, messages))
+        return FakeResponse(self._reply_for(system, messages), str(messages))
 
     def stream(self, model=None, max_tokens=None, system=None, messages=None, **kwargs):
-        return FakeStream(self._reply_for(system, messages))
+        return FakeStream(self._reply_for(system, messages), str(messages))
 
 
 class FakeClient:
@@ -112,7 +124,10 @@ def fake_anthropic(monkeypatch):
         import agent_calls
 
         original = agent_calls.get_client
-        stub = lambda api_key=None: client  # noqa: E731
+        import usage as _usage
+
+        metered_client = _usage.metered(client)
+        stub = lambda api_key=None: metered_client  # noqa: E731
         stub._is_fake_client = True
         for module in list(sys.modules.values()):
             if module is None:

@@ -1,3 +1,4 @@
+import UsageNote from "./UsageNote";
 import { useEffect, useRef, useState } from "react";
 import { sendMessageStream } from "../lib/api/chat";
 import useSpeechRecognition from "../hooks/useSpeechRecognition";
@@ -63,7 +64,7 @@ export default function ChatPanel({
   const board = useLessonBoard({ sessionId });
   const tts = useTextToSpeech();
 
-  const { messages, streaming, waiting, teacherMode, reset, sent, run: runStream } = useClassroomStream({
+  const { messages, streaming, waiting, teacherMode, usage, reset, sent, run: runStream } = useClassroomStream({
     onBoardNotes: board.write,
     onSpoken: tts.speak,
     onApiKeyError,
@@ -217,6 +218,8 @@ export default function ChatPanel({
           </div>
         )}
       </div>
+
+      <UsageNote usage={usage} />
 
       {pendingImage && (
         <div className="attach-preview show">

@@ -8,6 +8,8 @@ import os
 
 import anthropic
 
+import usage
+
 MODEL = os.environ.get("CLASSROOM_MODEL", "claude-sonnet-5-5")
 AGENT_MAX_TOKENS = 1024
 
@@ -26,7 +28,7 @@ class MissingApiKeyError(Exception):
     pass
 
 
-def get_client(api_key: str | None) -> anthropic.Anthropic:
+def get_client(api_key: str | None):
     """Every caller must bring its own Anthropic API key — there is no shared
     server-side key for the web chat. (The Slack integration is the one
     exception: it has no browser to hold a per-user key, so it supplies its
@@ -35,7 +37,7 @@ def get_client(api_key: str | None) -> anthropic.Anthropic:
     logged, cached, or persisted to the DB."""
     if not api_key:
         raise MissingApiKeyError("No Anthropic API key was provided for this request.")
-    return anthropic.Anthropic(api_key=api_key)
+    return usage.metered(anthropic.Anthropic(api_key=api_key))
 
 
 def build_user_content(text: str, image: dict | None):

@@ -28,6 +28,9 @@ import random
 
 import anthropic
 
+import usage
+from usage import Usage
+
 from agent_calls import MissingApiKeyError, call_agent_stream
 from agents import JESTER, TEACHER
 from domain.teacher_actions import (
@@ -136,8 +139,26 @@ def _guarded(generator_fn):
     persist the beats that already happened."""
 
     def wrapper(session: Session, *args, **kwargs):
+        meter = Usage()
         try:
-            yield from generator_fn(session, *args, **kwargs)
+            # The meter is switched on only while the inner generator runs a
+            # step: a generator is resumed in a different context each time,
+            # so it cannot stay set across the yields.
+            inner = generator_fn(session, *args, **kwargs)
+            while True:
+                token = usage.activate(meter)
+                try:
+                    event = next(inner)
+                except StopIteration:
+                    break
+                finally:
+                    usage.deactivate(token)
+                if event.get("type") == "done":
+                    # Counted before the event leaves, so it carries this turn too.
+                    session.usage.add(meter)
+                    meter = Usage()
+                    event = {**event, "usage": session.usage.summary()}
+                yield event
         except MissingApiKeyError:
             yield {"type": "error", "detail": API_KEY_MISSING_DETAIL}
         except anthropic.AuthenticationError:
@@ -146,6 +167,7 @@ def _guarded(generator_fn):
             print(f"[{generator_fn.__name__}] unexpected error: {e!r}")
             yield {"type": "error", "detail": GENERIC_ERROR_DETAIL}
         finally:
+            session.usage.add(meter)  # what a failed or abandoned turn still cost
             repository.save(session)
 
     wrapper.__name__ = generator_fn.__name__
