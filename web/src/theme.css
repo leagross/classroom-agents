@@ -4,7 +4,7 @@
   --surface: #ffffff;
   --surface-2: #f5f6fc;
   --ink: #1f2430;
-  --muted: #6b7280;
+  --muted: #596273;  /* AA (4.5:1) on white and on the tinted surfaces */
   --border: #e6e8f2;
   --p1: #4f46e5;   /* indigo */
   --p2: #9333ea;   /* violet */
@@ -97,5 +97,24 @@ a { color: var(--p1); text-decoration: none; }
 .modal-row .btn { flex: 1; }
 .modal-close { align-self: flex-end; background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 4px 8px; }
 .key-status { font-size: 12px; font-weight: 600; }
-.key-status.set { color: #16a34a; }
+.key-status.set { color: #15803d; }
 .key-status.unset { color: #dc2626; }
+
+/* ---- Accessibility ---- */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+/* Keyboard focus must always be visible, including on controls whose own
+   style removes the outline (those draw a border instead, only on :focus). */
+:focus-visible { outline: 3px solid var(--p1) !important; outline-offset: 2px; }
+.skip-link {
+  position: absolute; inset-inline-start: 8px; top: -60px; z-index: 1000;
+  background: #fff; color: var(--p1); padding: 8px 14px; border-radius: 10px; font-weight: 700;
+  box-shadow: 0 2px 10px rgba(0,0,0,.2);
+}
+.skip-link:focus { top: 8px; }
+[tabindex="-1"]:focus { outline: none !important; } /* programmatic focus targets, not controls */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

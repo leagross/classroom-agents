@@ -35,7 +35,7 @@ export default function Discussion({ trackId, unit, onChange }) {
     return (
       <div>
         <p className="cp-muted">דיון על הנושא: ״{topic}״. המורה פותח אותו בשאלה, ואפשר לדון רק בנושא הזה.</p>
-        {error && <p className="setup-error">{error}</p>}
+        {error && <p role="alert" className="setup-error">{error}</p>}
         <button className="btn btn-primary" onClick={open} disabled={busy}>{busy ? "פותח..." : "פתח את הדיון"}</button>
       </div>
     );
@@ -53,9 +53,9 @@ export default function Discussion({ trackId, unit, onChange }) {
         ))}
       </div>
       {notice && <p className="um-warn">{notice}</p>}
-      {error && <p className="setup-error">{error}</p>}
+      {error && <p role="alert" className="setup-error">{error}</p>}
       <div className="disc-form">
-        <textarea rows={2} value={text} disabled={busy} maxLength={1000}
+        <textarea dir="auto" rows={2} value={text} disabled={busy} maxLength={1000}
           placeholder="כתוב כאן תגובה או שאלה על הנושא..."
           onChange={(e) => setText(e.target.value)} />
         <button className="btn btn-primary" onClick={send} disabled={busy || !text.trim()}>

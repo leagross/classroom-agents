@@ -99,7 +99,7 @@ export default function SyllabusView({ syllabus, onBack, onSessionStart }) {
         ))}
       </div>
 
-      {error && <p className="setup-error">{error}</p>}
+      {error && <p role="alert" className="setup-error">{error}</p>}
     </div>
   );
 }

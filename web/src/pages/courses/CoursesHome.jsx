@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import Progress from "../../components/Progress";
+import usePageTitle from "../../hooks/usePageTitle";
 import CoursesLayout from "../../components/track/CoursesLayout";
 import { listTracks } from "../../lib/api/track";
 import { getRecentTrackIds } from "../../lib/recentTracks";
 
 export default function CoursesHome() {
+  usePageTitle("הקורסים שלי");
   const [tracks, setTracks] = useState(null);
   const [error, setError] = useState("");
 
@@ -15,14 +18,14 @@ export default function CoursesHome() {
   return (
     <CoursesLayout>
       <h1>הקורסים שלי</h1>
-      {error && <p className="setup-error">{error}</p>}
+      {error && <p role="alert" className="setup-error">{error}</p>}
       {tracks === null && !error && <p className="cp-muted">טוען...</p>}
       {tracks && tracks.length === 0 && <p className="cp-muted">עוד אין לך מסלולים. אפשר להתחיל מסלול חדש.</p>}
       <div className="cp-cards">
         {tracks?.map((t) => (
           <Link key={t.id} className="cp-card" to={t.approved ? `/courses/${t.id}` : `/courses/${t.id}/plan`}>
             <h3>{t.title}</h3>
-            <div className="cp-progress"><span style={{ width: `${t.total_units ? (100 * t.done_units) / t.total_units : 0}%` }} /></div>
+            <Progress done={t.done_units} total={t.total_units} label={`התקדמות: ${t.title}`} />
             <span className="cp-muted">
               {t.approved ? `${t.done_units} מתוך ${t.total_units} יחידות` : "ממתין לאישור התכנון"}
             </span>

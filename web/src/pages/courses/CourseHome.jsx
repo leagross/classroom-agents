@@ -1,4 +1,6 @@
 import { Link, Navigate, useParams } from "react-router-dom";
+import Progress from "../../components/Progress";
+import usePageTitle from "../../hooks/usePageTitle";
 import CoursesLayout from "../../components/track/CoursesLayout";
 import CourseNav from "../../components/track/CourseNav";
 import useTrackRecord from "../../hooks/useTrackRecord";
@@ -7,7 +9,8 @@ import { formatMinutes } from "../../lib/trackView";
 export default function CourseHome() {
   const { id } = useParams();
   const { record, error } = useTrackRecord(id);
-  if (error) return <CoursesLayout><p className="setup-error">{error}</p></CoursesLayout>;
+  usePageTitle(record?.track?.title);
+  if (error) return <CoursesLayout><p role="alert" className="setup-error">{error}</p></CoursesLayout>;
   if (!record) return <CoursesLayout><p className="cp-muted">טוען...</p></CoursesLayout>;
   if (!record.approved) return <Navigate to={`/courses/${id}/plan`} replace />;
 
@@ -20,7 +23,7 @@ export default function CourseHome() {
     <CoursesLayout sidebar={<CourseNav record={record} />}>
       <h1>{track.title}</h1>
       <p className="cp-muted">{track.courses.length} קורסים · {formatMinutes(track.minutes)} · {progress.done_units} מתוך {progress.total_units} יחידות הושלמו</p>
-      <div className="cp-progress"><span style={{ width: `${progress.total_units ? (100 * progress.done_units) / progress.total_units : 0}%` }} /></div>
+      <Progress done={progress.done_units} total={progress.total_units} label="התקדמות בקורס" />
       {next ? (
         <Link className="btn btn-primary" to={`/courses/${id}/unit/${next}`}>
           {progress.done_units ? "המשך: " : "התחל: "}{nextTitle}

@@ -186,7 +186,7 @@ export default function ChatPanel({
       </div>
 
       <ClassroomStage focus={focus} board={boardPanel}>
-      <div className="chat-messages" ref={chatRef}>
+      <div className="chat-messages" ref={chatRef} role="log" aria-live="polite" aria-relevant="additions" aria-label="השיחה בכיתה">
         {messages.map((m, i) => (
           <div className={"msg-row" + (m.isUser ? " user" : "")} key={i}>
             <Avatar name={m.isUser ? "את/ה" : m.agent} color={m.isUser ? "#64748b" : m.color} small />
@@ -199,7 +199,7 @@ export default function ChatPanel({
         ))}
 
         {waiting && !streaming && (
-          <div className="typing-row">
+          <div className="typing-row" role="status" aria-label="המורה כותב">
             <Avatar name="" color="#9ca3af" small />
             <div className="typing-bubble" style={{ background: "#9ca3af" }}>
               <span className="dot" /><span className="dot" /><span className="dot" />
@@ -208,7 +208,7 @@ export default function ChatPanel({
         )}
 
         {streaming && (
-          <div className="msg-row">
+          <div className="msg-row" aria-hidden="true">
             <Avatar name={streaming.name} color={streaming.color} small />
             <div className="msg agent" style={{ background: streaming.color }} ref={streamingElRef}>
               <div className="msg-name">{streaming.name}</div>
@@ -236,6 +236,7 @@ export default function ChatPanel({
           onClick={toggleMic}
         >🎤</button>
         <input
+          dir="auto"
           className="message-input"
           placeholder="כתוב כאן, או לחץ על המיקרופון..."
           value={input}

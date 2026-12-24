@@ -13,6 +13,8 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+os.environ.setdefault("RATE_LIMIT_SCALE", "100")  # before main is imported
+
 import uvicorn  # noqa: E402
 
 import agent_calls  # noqa: E402

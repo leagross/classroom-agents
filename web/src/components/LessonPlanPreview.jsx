@@ -42,6 +42,7 @@ export default function LessonPlanPreview({
       {onTogglePresentation && (
         <label className="plan-presentation">
           <input
+            dir="auto"
             type="checkbox"
             checked={Boolean(plan.presentation)}
             onChange={(e) => onTogglePresentation(e.target.checked)}

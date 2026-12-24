@@ -46,7 +46,7 @@ export default function SyllabusBuilder({ hasApiKey, onOpenSettings, onSyllabusR
           ))}
         </div>
 
-        {error && <p className="setup-error">{error}</p>}
+        {error && <p role="alert" className="setup-error">{error}</p>}
 
         <div className="plan-actions">
           <button className="btn btn-primary" onClick={approve} disabled={loading}>
@@ -66,6 +66,7 @@ export default function SyllabusBuilder({ hasApiKey, onOpenSettings, onSyllabusR
 
       <p>איזה נושא רחב תרצה ללמד?</p>
       <input
+        dir="auto"
         placeholder="למשל: מלחמת העולם השנייה, יסודות הפייתון, האימפרסיוניזם..."
         value={topic}
         onChange={(e) => setTopic(e.target.value)}
@@ -78,7 +79,7 @@ export default function SyllabusBuilder({ hasApiKey, onOpenSettings, onSyllabusR
         timeLabel="כמה זמן אתה יכול להקדיש לכל שיעור?"
       />
 
-      {error && <p className="setup-error">{error}</p>}
+      {error && <p role="alert" className="setup-error">{error}</p>}
       {!isIntakeComplete(topic, intake) && <p className="intake-hint">{missingHint(topic, intake)}</p>}
 
       <button

@@ -65,7 +65,7 @@ export default function ProjectWorkspace({ record, busy, onStart, onSubmit }) {
 
             {i === current && (
               <div className="pw-submit">
-                <textarea
+                <textarea dir="auto"
                   rows={8} value={text} disabled={busy}
                   placeholder="הדבק כאן את מה שבנית: קוד, פלט ריצה, טקסט..."
                   onChange={(e) => setText(e.target.value)}

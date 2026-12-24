@@ -89,6 +89,7 @@ export default function SetupForm({ hasApiKey, onOpenSettings, onStart }) {
 
       <p>איזה נושא תרצה ללמוד היום?</p>
       <input
+        dir="auto"
         placeholder="למשל: אלגברה לינארית, מלחמת העולם הראשונה, פוטוסינתזה..."
         value={topic}
         onChange={(e) => setTopic(e.target.value)}
@@ -116,7 +117,7 @@ export default function SetupForm({ hasApiKey, onOpenSettings, onStart }) {
         <IntakeFields topic={topic} value={intake} onChange={setIntake} timeLabel="כמה זמן יש לך לשיעור?" />
       )}
 
-      {error && <p className="setup-error">{error}</p>}
+      {error && <p role="alert" className="setup-error">{error}</p>}
       {sessionType === "lesson" && !isIntakeComplete(topic, intake) && (
         <p className="intake-hint">{missingHint(topic, intake)}</p>
       )}

@@ -1,5 +1,6 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import usePageTitle from "../../hooks/usePageTitle";
 import CoursesLayout from "../../components/track/CoursesLayout";
 import TrackReview from "../../components/track/TrackReview";
 import useTrackRecord from "../../hooks/useTrackRecord";
@@ -7,6 +8,7 @@ import { approveProject, approveTrack, defineProject, editTrack } from "../../li
 
 /** The plan as a page of its own: review, change, approve, set the project. */
 export default function TrackPlan() {
+  usePageTitle("תכנון המסלול");
   const { id } = useParams();
   const navigate = useNavigate();
   const { record, setRecord, error: loadError } = useTrackRecord(id);
@@ -30,7 +32,7 @@ export default function TrackPlan() {
 
   return (
     <CoursesLayout>
-      {loadError && <p className="setup-error">{loadError}</p>}
+      {loadError && <p role="alert" className="setup-error">{loadError}</p>}
       {!record && !loadError && <p className="cp-muted">טוען...</p>}
       {record && (
         <TrackReview

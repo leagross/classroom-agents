@@ -77,7 +77,7 @@ export default function DiagnosticModal({ open, topic, onClose, onResult }) {
           </p>
         )}
 
-        {error && <p className="setup-error">{error}</p>}
+        {error && <p role="alert" className="setup-error">{error}</p>}
         {busy && !quiz && !error && <p>בונה בוחן על "{topic}"...</p>}
 
         {quiz && !result && (

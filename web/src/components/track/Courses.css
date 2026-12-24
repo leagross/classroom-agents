@@ -30,5 +30,5 @@
 .cp-course-block h3 { margin: 0 0 8px; }
 .cp-unit-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); text-decoration: none; color: inherit; font-size: 15px; }
 .cp-badge { font-size: 12px; color: var(--muted); }
-.cp-badge.done { color: #16a34a; font-weight: 700; }
+.cp-badge.done { color: #15803d; font-weight: 700; }
 @media (max-width: 800px) { .cp-body.with-side { grid-template-columns: 1fr; } .cp-side { position: static; max-height: none; } }

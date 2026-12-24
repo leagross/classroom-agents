@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import usePageTitle from "../../hooks/usePageTitle";
 import CoursesLayout from "../../components/track/CoursesLayout";
 import CourseNav from "../../components/track/CourseNav";
 import Discussion from "../../components/track/Discussion";
@@ -16,6 +17,7 @@ export default function UnitPage() {
   const { id, unitId } = useParams();
   const { record, error: loadError, reload } = useTrackRecord(id);
   const [unit, setUnit] = useState(null);
+  usePageTitle(unit?.title);
   const [error, setError] = useState("");
   const [writing, setWriting] = useState(false);
 
@@ -45,7 +47,7 @@ export default function UnitPage() {
     reload();
   }, [id, unitId, reload]);
 
-  if (loadError) return <CoursesLayout><p className="setup-error">{loadError}</p></CoursesLayout>;
+  if (loadError) return <CoursesLayout><p role="alert" className="setup-error">{loadError}</p></CoursesLayout>;
   if (!record) return <CoursesLayout><p className="cp-muted">טוען...</p></CoursesLayout>;
   if (!record.approved) return <Navigate to={`/courses/${id}/plan`} replace />;
 
@@ -58,7 +60,7 @@ export default function UnitPage() {
     <CoursesLayout sidebar={<CourseNav record={record} activeUnit={unitId} />}>
       <h1>{units[index]?.title}</h1>
       {unit && <p className="cp-muted">{unit.goal}</p>}
-      {error && <p className="setup-error">{error}</p>}
+      {error && <p role="alert" className="setup-error">{error}</p>}
       {!unit && !error && <p>{writing ? "כותב את חומר היחידה ובודק אותו... זה לוקח כמה דקות." : "טוען..."}</p>}
 
       {unit && (

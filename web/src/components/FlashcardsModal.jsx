@@ -43,7 +43,7 @@ export default function FlashcardsModal({ open, sessionId, onClose, onCardsLoade
 
   return (
     <Modal open={open} onClose={onClose} className="flashcards-modal" title="כרטיסיות לחזרה">
-        {error && <p className="setup-error">{error}</p>}
+        {error && <p role="alert" className="setup-error">{error}</p>}
         {!error && !cards && <p>בונה כרטיסיות על השיעור...</p>}
 
         {card && (

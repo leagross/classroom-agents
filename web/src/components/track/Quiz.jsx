@@ -38,7 +38,7 @@ export default function Quiz({ trackId, unit, onGraded }) {
           {result && <p className="um-expl">{result.results[qi].correct ? "נכון. " : "לא נכון. "}{result.results[qi].explanation}</p>}
         </fieldset>
       ))}
-      {error && <p className="setup-error">{error}</p>}
+      {error && <p role="alert" className="setup-error">{error}</p>}
       {result ? (
         <>
           <p className="um-score">ציון: {result.score} מתוך {result.total}. כדי לסיים את היחידה צריך לפחות 75%.</p>

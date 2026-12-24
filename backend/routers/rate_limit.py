@@ -10,6 +10,7 @@ right for the single instance we run; with several instances each would count
 on its own, and the limit would need a shared store such as Redis.
 """
 
+import os
 import time
 from collections import defaultdict, deque
 
@@ -41,6 +42,8 @@ def _sweep(now: float) -> None:
 
 
 def limit(bucket: str, per_minute: int):
+    # Browser tests build many courses in a minute; they raise the ceiling, production never sets this.
+    per_minute *= int(os.environ.get("RATE_LIMIT_SCALE", "1"))
     def check(request: Request) -> None:
         now = _clock()
         _sweep(now)

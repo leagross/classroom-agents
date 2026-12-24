@@ -2,7 +2,7 @@
 .trk-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .trk-header h2 { margin: 0; font-size: 26px; }
 .trk-summary { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
-.trk-approved { background: #16a34a; color: #fff; padding: 4px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.trk-approved { background: #15803d; color: #fff; padding: 4px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; }
 .trk-note { background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 12px; padding: 10px 14px; font-size: 14px; margin: 0; }
 
 .trk-courses, .trk-units, .trk-components { list-style: none; margin: 0; padding: 0; }

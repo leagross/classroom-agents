@@ -69,6 +69,7 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
 
       <p>מה המטרה שלך?</p>
       <input
+        dir="auto"
         placeholder="למשל: להפוך למפתח AI מקצועי, להבין ניהול מוצר מאפס..."
         value={goal}
         onChange={(e) => setGoal(e.target.value)}
@@ -87,7 +88,7 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
           חומר משלך <span className="intake-optional">(לא חובה — קבצי טקסט או Markdown)</span>
         </label>
         <input
-          type="file" multiple accept=".txt,.md,text/plain,text/markdown"
+          type="file" multiple aria-label="העלאת חומר לימוד (קבצי טקסט או Markdown)" accept=".txt,.md,text/plain,text/markdown"
           onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }}
         />
         {files.map((f, i) => (
@@ -97,10 +98,10 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
               onClick={() => setFiles(files.filter((_, j) => j !== i))}>הסר</button>
           </div>
         ))}
-        {fileProblems.map((p, i) => <p className="setup-error" key={i}>{p}</p>)}
+        {fileProblems.map((p, i) => <p role="alert" className="setup-error" key={i}>{p}</p>)}
       </div>
 
-      {error && <p className="setup-error track-error">{error}</p>}
+      {error && <p role="alert" className="setup-error track-error">{error}</p>}
       {loading && <p className="intake-hint">זה יכול לקחת כמה דקות.</p>}
       {!isIntakeComplete(goal, intake) && <p className="intake-hint">{missingHint(goal, intake)}</p>}
 
