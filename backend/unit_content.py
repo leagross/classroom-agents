@@ -10,6 +10,7 @@ The quiz is written from the texts the student was given, so it can only ask
 what was taught. The right answers stay on the server until a quiz is graded.
 """
 
+import logging
 import json
 
 from agent_calls import MODEL, get_client
@@ -18,6 +19,8 @@ from domain.curriculum import ComponentKind, Unit
 from domain.teacher_actions import generate_verified, teaching_contract_for
 from json_utils import extract_json
 from track_builder import TrackBuildError
+
+log = logging.getLogger("unit_content")
 
 READING_MAX_TOKENS = 3000
 QUIZ_MAX_TOKENS = 2500
@@ -72,7 +75,7 @@ def write_quiz(unit: Unit, study_text: str, api_key=None) -> list:
             return clean
         except (json.JSONDecodeError, ValueError, TypeError, KeyError, AttributeError) as e:
             last_error = e
-            print(f"[write_quiz] unusable reply ({e}), raw={raw[:300]!r}")
+            log.warning("[write_quiz] unusable reply (%s)", e, extra={"raw": raw[:300]})
     raise TrackBuildError(f"לא נכתב בוחן תקין: {last_error}")
 
 

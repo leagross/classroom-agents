@@ -22,6 +22,9 @@ services:
         sync: false
       # No shared ANTHROPIC_API_KEY for the web chat on purpose — every user
       # brings their own key from the browser (see README: "מפתח API אישי").
+      # Optional error reporting; leave empty to keep it off.
+      - key: SENTRY_DSN
+        sync: false
       - key: CLASSROOM_MODEL
         value: claude-sonnet-5-5
       - key: CLASSROOM_VERIFIER_MODEL

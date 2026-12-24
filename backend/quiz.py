@@ -1,5 +1,6 @@
 """End-of-lesson quiz generation."""
 
+import logging
 import json
 import os
 
@@ -7,6 +8,8 @@ from agent_calls import MODEL, get_client
 from agents import QUIZ_SYSTEM_PROMPT
 from json_utils import extract_json
 from session_state import Session
+
+log = logging.getLogger("quiz")
 
 QUIZ_MODEL = os.environ.get("CLASSROOM_QUIZ_MODEL", MODEL)
 QUIZ_MAX_TOKENS = 1500
@@ -40,6 +43,6 @@ def generate_quiz(session: Session, api_key: str | None = None) -> list:
             return questions
         except (json.JSONDecodeError, ValueError, AttributeError) as e:
             last_error = e
-            print(f"[generate_quiz] malformed quiz JSON, retrying: {e}; raw={raw[:300]!r}")
+            log.warning("[generate_quiz] malformed quiz JSON, retrying: %s", e, extra={"raw": raw[:300]})
 
     raise QuizGenerationError(f"לא הצלחתי לבנות בוחן תקין: {last_error}")

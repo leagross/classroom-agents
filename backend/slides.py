@@ -13,12 +13,15 @@ Connect API needs a reviewed app, and NotebookLM has no public API at all,
 so nothing here pretends to call them.
 """
 
+import logging
 import json
 import os
 
 from agent_calls import MODEL, get_client
 from agents import SLIDES_SYSTEM_PROMPT
 from json_utils import extract_json
+
+log = logging.getLogger("slides")
 
 SLIDES_MODEL = os.environ.get("CLASSROOM_SLIDES_MODEL", MODEL)
 SLIDES_MAX_TOKENS = 1200
@@ -60,7 +63,7 @@ def generate_activity_slides(topic: str, activity: dict, api_key: str | None = N
             return slides
         except (json.JSONDecodeError, ValueError, AttributeError, TypeError) as e:
             last_error = e
-            print(f"[generate_activity_slides] malformed slides JSON, retrying: {e}; raw={raw[:300]!r}")
+            log.warning("[generate_activity_slides] malformed slides JSON, retrying: %s", e, extra={"raw": raw[:300]})
 
     raise SlideGenerationError(f"לא הצלחתי לבנות מצגת לשלב הזה: {last_error}")
 
@@ -96,5 +99,5 @@ def build_slides(topic: str, activity: dict, api_key: str | None = None) -> list
     try:
         return _provider.render(slides, topic)
     except Exception as e:  # noqa: BLE001 — a design tool outage must not lose the slides
-        print(f"[build_slides] provider {_provider.name} failed, serving text slides: {e!r}")
+        log.warning("[build_slides] provider %s failed, serving text slides: %r", _provider.name, e)
         return slides

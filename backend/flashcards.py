@@ -1,6 +1,7 @@
 """End-of-lesson flashcards for spaced repetition — same shape and retry
 pattern as quiz.py, just a different output format."""
 
+import logging
 import json
 import os
 
@@ -8,6 +9,8 @@ from agent_calls import MODEL, get_client
 from agents import FLASHCARDS_SYSTEM_PROMPT
 from json_utils import extract_json
 from session_state import Session
+
+log = logging.getLogger("flashcards")
 
 FLASHCARDS_MODEL = os.environ.get("CLASSROOM_FLASHCARDS_MODEL", MODEL)
 FLASHCARDS_MAX_TOKENS = 1200
@@ -41,6 +44,6 @@ def generate_flashcards(session: Session, api_key: str | None = None) -> list:
             return cards
         except (json.JSONDecodeError, ValueError, AttributeError) as e:
             last_error = e
-            print(f"[generate_flashcards] malformed flashcards JSON, retrying: {e}; raw={raw[:300]!r}")
+            log.warning("[generate_flashcards] malformed flashcards JSON, retrying: %s", e, extra={"raw": raw[:300]})
 
     raise FlashcardsGenerationError(f"לא הצלחתי לבנות כרטיסיות תקינות: {last_error}")

@@ -6,6 +6,7 @@ Mirrors session_state.py's pattern: an in-memory dict as the fast path,
 with the DB (if configured) as the source of truth that survives restarts.
 """
 
+import logging
 import json
 import os
 import uuid
@@ -14,6 +15,8 @@ import db
 from agent_calls import MODEL, get_client
 from agents import SYLLABUS_SYSTEM_PROMPT
 from json_utils import extract_json
+
+log = logging.getLogger("syllabus")
 
 SYLLABUS_MODEL = os.environ.get("CLASSROOM_SYLLABUS_MODEL", MODEL)
 SYLLABUS_MAX_TOKENS = 1500
@@ -51,7 +54,7 @@ def generate_syllabus(topic: str, api_key: str | None = None, profile=None) -> l
             return lessons
         except (json.JSONDecodeError, ValueError, AttributeError, TypeError) as e:
             last_error = e
-            print(f"[generate_syllabus] malformed syllabus JSON, retrying: {e}; raw={raw[:300]!r}")
+            log.warning("[generate_syllabus] malformed syllabus JSON, retrying: %s", e, extra={"raw": raw[:300]})
 
     raise SyllabusGenerationError(f"לא הצלחתי לבנות סילבוס תקין: {last_error}")
 

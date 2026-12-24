@@ -9,11 +9,14 @@ by plan, so the table is a default that CLASSROOM_PRICES can override, and a
 model with no known price shows tokens only rather than a made-up cost.
 """
 
+import logging
 import contextlib
 import contextvars
 import json
 import os
 from dataclasses import dataclass, field
+
+log = logging.getLogger("usage")
 
 # USD per million tokens (input, output), by model family: matched on a
 # substring of the model name. These are assumptions to check against the
@@ -27,7 +30,7 @@ def prices() -> dict:
         for family, (inp, out) in json.loads(os.environ.get("CLASSROOM_PRICES", "{}")).items():
             table[family] = (float(inp), float(out))
     except (ValueError, TypeError):
-        print("[usage] CLASSROOM_PRICES is not valid JSON of {family: [input, output]}; using the defaults")
+        log.warning("[usage] CLASSROOM_PRICES is not valid JSON of {family: [input, output]}; using the defaults")
     return table
 
 
@@ -148,7 +151,7 @@ class _MeteredStream:
             if exc_type is None:
                 record_response(self._model, self._stream.get_final_message().usage)
         except Exception as e:  # noqa: BLE001 — measuring must never break a lesson
-            print(f"[usage] could not read streamed usage: {e!r}")
+            log.warning("[usage] could not read streamed usage: %r", e)
         return self._inner.__exit__(exc_type, exc, tb)
 
 
@@ -161,7 +164,7 @@ class _MeteredMessages:
         try:
             record_response(kwargs.get("model"), getattr(response, "usage", None))
         except Exception as e:  # noqa: BLE001
-            print(f"[usage] could not record usage: {e!r}")
+            log.warning("[usage] could not record usage: %r", e)
         return response
 
     def stream(self, *args, **kwargs):

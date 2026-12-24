@@ -10,6 +10,7 @@ The loop never hands back a track that still has issues as if it passed:
 after MAX_ROUNDS it raises TrackBuildError carrying what was left.
 """
 
+import logging
 import json
 import urllib.request
 from dataclasses import dataclass, field
@@ -18,6 +19,8 @@ from agent_calls import MODEL, get_client
 from agents import TRACK_BUILDER_SYSTEM_PROMPT, TRACK_COVERAGE_SYSTEM_PROMPT
 from domain.curriculum import Component, ComponentKind, Course, CurriculumError, Source, Track, Unit
 from json_utils import extract_json
+
+log = logging.getLogger("track_builder")
 
 MAX_ROUNDS = 3
 PARSE_ATTEMPTS = 2
@@ -144,7 +147,7 @@ def build_track(ctx: BuildContext, previous: Track | None = None, issues: list |
             return track_from_dict(extract_json(raw))
         except (json.JSONDecodeError, ValueError, TypeError, AttributeError, CurriculumError) as e:
             last_error = e
-            print(f"[build_track] unusable reply ({e}), stop_reason={response.stop_reason} raw={raw[:300]!r}")
+            log.warning("[build_track] unusable reply (%s), stop_reason=%s", e, response.stop_reason, extra={"raw": raw[:300]})
     raise TrackBuildError(f"הבונה לא החזיר מסלול תקין: {last_error}")
 
 

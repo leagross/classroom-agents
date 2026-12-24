@@ -7,6 +7,7 @@ In-memory first, with the DB as the copy that survives restarts, like the
 other stores.
 """
 
+import logging
 import json
 import uuid
 
@@ -26,6 +27,8 @@ from usage import Usage
 from unit_content import build_unit_content, grade_quiz, public_view
 from project_review import review_submission
 from track_builder import BuildContext, TrackBuildError, build_reviewed_track, track_from_dict, track_to_dict
+
+log = logging.getLogger("track_service")
 
 MAX_SOURCES = 50
 MAX_UPLOADS = 10
@@ -194,7 +197,7 @@ def analyze_goal(goal: str, profile, api_key: str | None) -> tuple[list, list]:
                 return topics, [str(p) for p in data.get("prerequisites", [])]
         except (json.JSONDecodeError, ValueError, TypeError, KeyError, AttributeError):
             pass
-        print(f"[analyze_goal] unusable reply, stop_reason={response.stop_reason} raw={raw[:400]!r}")
+        log.warning("[analyze_goal] unusable reply, stop_reason=%s", response.stop_reason, extra={"raw": raw[:400]})
     raise TrackBuildError("לא הצלחתי לפרק את המטרה לתתי-נושאים")
 
 

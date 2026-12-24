@@ -24,6 +24,7 @@ Each branch below maps 1:1 to one TeacherMode, so "what happens next" is
 read off the state machine instead of re-derived from booleans.
 """
 
+import logging
 import random
 
 import anthropic
@@ -49,6 +50,8 @@ from session_state import (
     remember,
     repository,
 )
+
+log = logging.getLogger("orchestrator")
 
 API_KEY_MISSING_DETAIL = "לא סופק מפתח API. הזן את מפתח ה-Anthropic האישי שלך בהגדרות (🔑)."
 API_KEY_INVALID_DETAIL = "מפתח ה-API שהזנת לא תקין. בדוק אותו בהגדרות ונסה שוב."
@@ -119,7 +122,7 @@ def _mark_syllabus_lesson_completed(session: Session):
 
         syllabus.mark_lesson_completed(session.syllabus_id, session.syllabus_lesson_index)
     except KeyError:
-        print(f"[orchestrator] syllabus {session.syllabus_id} is gone; lesson still completed standalone")
+        log.warning("[orchestrator] syllabus %s is gone; lesson still completed standalone", session.syllabus_id)
 
 
 def _classroom_reacts(session: Session, api_key: str | None):
@@ -164,7 +167,7 @@ def _guarded(generator_fn):
         except anthropic.AuthenticationError:
             yield {"type": "error", "detail": API_KEY_INVALID_DETAIL}
         except Exception as e:  # noqa: BLE001 — must not escape into a live stream
-            print(f"[{generator_fn.__name__}] unexpected error: {e!r}")
+            log.exception("[%s] unexpected error: %r", generator_fn.__name__, e)
             yield {"type": "error", "detail": GENERIC_ERROR_DETAIL}
         finally:
             session.usage.add(meter)  # what a failed or abandoned turn still cost

@@ -12,6 +12,7 @@ from starlette.middleware.sessions import SessionMiddleware
 import auth
 import billing
 import config
+import observability
 import slack_bot
 from agent_calls import MissingApiKeyError
 from routers.chat import router as chat_router
@@ -20,6 +21,9 @@ from routers.syllabi import router as syllabi_router
 from routers.tracks import router as tracks_router
 
 WEB_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "dist")
+
+observability.setup_logging()
+observability.init_sentry()  # before the app exists, so its routes are instrumented
 
 app = FastAPI(title="Classroom of Agents")
 
@@ -30,6 +34,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(SessionMiddleware, secret_key=config.session_secret())
+app.add_middleware(observability.RequestLogMiddleware)  # added last = outermost
 
 API_KEY_MISSING_DETAIL = "לא סופק מפתח API. הזן את מפתח ה-Anthropic האישי שלך בהגדרות (🔑)."
 API_KEY_INVALID_DETAIL = "מפתח ה-API שהזנת לא תקין. בדוק אותו בהגדרות ונסה שוב."

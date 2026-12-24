@@ -29,10 +29,7 @@ logger = logging.getLogger("slack_bot")
 SLACK_BOT_TOKEN = os.environ.get("SLACK_BOT_TOKEN", "").strip()
 SLACK_SIGNING_SECRET = os.environ.get("SLACK_SIGNING_SECRET", "").strip()
 
-print(
-    f"[slack_bot] loaded SLACK_BOT_TOKEN len={len(SLACK_BOT_TOKEN)} "
-    f"prefix={SLACK_BOT_TOKEN[:5]!r}; SLACK_SIGNING_SECRET len={len(SLACK_SIGNING_SECRET)}"
-)
+logger.info("[slack_bot] configured", extra={"bot_token": bool(SLACK_BOT_TOKEN), "signing_secret": bool(SLACK_SIGNING_SECRET)})
 
 router = APIRouter()
 _slack_client = WebClient(token=SLACK_BOT_TOKEN) if SLACK_BOT_TOKEN else None
@@ -51,15 +48,15 @@ USER_KEYS: dict[str, str] = {}
 
 def _verify_slack_signature(timestamp: str, body: bytes, signature: str) -> bool:
     if not SLACK_SIGNING_SECRET:
-        print("[verify] REJECT: SLACK_SIGNING_SECRET is empty on the server")
+        logger.warning("[verify] REJECT: SLACK_SIGNING_SECRET is empty on the server")
         return False
     try:
         age = abs(time.time() - int(timestamp))
     except ValueError:
-        print(f"[verify] REJECT: bad timestamp header {timestamp!r}")
+        logger.warning("[verify] REJECT: bad timestamp header %r", timestamp)
         return False
     if age > 60 * 5:
-        print(f"[verify] REJECT: timestamp too old/skewed, age={age:.0f}s")
+        logger.warning("[verify] REJECT: timestamp too old/skewed, age=%.0fs", age)
         return False
     basestring = f"v0:{timestamp}:{body.decode('utf-8')}"
     computed = "v0=" + hmac.new(
@@ -67,10 +64,7 @@ def _verify_slack_signature(timestamp: str, body: bytes, signature: str) -> bool
     ).hexdigest()
     ok = hmac.compare_digest(computed, signature)
     if not ok:
-        print(
-            f"[verify] REJECT: signature mismatch. computed_prefix={computed[:12]!r} "
-            f"received_prefix={(signature or '')[:12]!r} secret_len={len(SLACK_SIGNING_SECRET)}"
-        )
+        logger.warning("[verify] REJECT: signature mismatch")
     return ok
 
 

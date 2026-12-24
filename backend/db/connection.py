@@ -10,12 +10,15 @@ everything here becomes a no-op and the app falls back to pure in-memory
 sessions, exactly as before.
 """
 
+import logging
 import os
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 
 from db import schema
+
+log = logging.getLogger("db")
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 if DATABASE_URL.startswith("postgres://"):
@@ -25,7 +28,8 @@ elif DATABASE_URL.startswith("postgresql://"):
     # which isn't installed — only psycopg2-binary is in requirements.txt.
     DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
 
-_engine = create_engine(DATABASE_URL, pool_pre_ping=True) if DATABASE_URL else None
+# hide_parameters: SQL errors would otherwise quote what students wrote.
+_engine = create_engine(DATABASE_URL, pool_pre_ping=True, hide_parameters=True) if DATABASE_URL else None
 
 
 def is_enabled() -> bool:
@@ -45,5 +49,5 @@ def init_db():
             for stmt in schema.STATEMENTS:
                 conn.execute(text(stmt))
     except OperationalError as e:
-        print(f"[db] DATABASE UNREACHABLE — running WITHOUT persistence until restarted: {e}")
+        log.error("[db] DATABASE UNREACHABLE — running WITHOUT persistence until restarted: %s", e)
         _engine = None

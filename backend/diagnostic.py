@@ -13,6 +13,7 @@ without them, and the answers come back to be graded here — so the student
 can't be shown, or tamper with, what counts as correct.
 """
 
+import logging
 import json
 import os
 import uuid
@@ -21,6 +22,8 @@ from collections import OrderedDict
 from agent_calls import MODEL, get_client
 from agents import DIAGNOSTIC_SYSTEM_PROMPT
 from json_utils import extract_json
+
+log = logging.getLogger("diagnostic")
 
 DIAGNOSTIC_MODEL = os.environ.get("CLASSROOM_DIAGNOSTIC_MODEL", MODEL)
 DIAGNOSTIC_MAX_TOKENS = 1200
@@ -63,7 +66,7 @@ def generate_diagnostic(topic: str, api_key: str | None = None) -> dict:
             break
         except (json.JSONDecodeError, ValueError, AttributeError, TypeError) as e:
             last_error = e
-            print(f"[generate_diagnostic] malformed diagnostic JSON, retrying: {e}; raw={raw[:300]!r}")
+            log.warning("[generate_diagnostic] malformed diagnostic JSON, retrying: %s", e, extra={"raw": raw[:300]})
     else:
         raise DiagnosticGenerationError(f"לא הצלחתי לבנות בוחן אבחון: {last_error}")
 

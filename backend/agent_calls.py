@@ -4,11 +4,14 @@ plans). Nothing in this file knows about Session, the DB, or any specific
 agent's role — it only knows how to talk to the model.
 """
 
+import logging
 import os
 
 import anthropic
 
 import usage
+
+log = logging.getLogger("agent_calls")
 
 MODEL = os.environ.get("CLASSROOM_MODEL", "claude-sonnet-5-5")
 AGENT_MAX_TOKENS = 1024
@@ -74,9 +77,9 @@ def call_agent(
     )
     block_types = [b.type for b in response.content]
     text = "".join(block.text for block in response.content if block.type == "text").strip()
-    print(
-        f"[call_agent] agent={agent.key} stop_reason={response.stop_reason} "
-        f"blocks={block_types} usage={response.usage} text_len={len(text)}"
+    log.info(
+        "[call_agent] reply", extra={"agent": agent.key, "stop_reason": response.stop_reason,
+                                     "blocks": block_types, "text_len": len(text)},
     )
     if not text:
         # Defensive fallback: an empty reply (e.g. truncated generation) must never

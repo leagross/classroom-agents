@@ -10,6 +10,7 @@ reviewers replaces the original; if the rounds run out, the original is
 untouched.
 """
 
+import logging
 import copy
 import json
 from dataclasses import dataclass
@@ -20,6 +21,8 @@ from domain.curriculum import CurriculumError, Track
 from json_utils import extract_json
 import track_builder
 from track_builder import BuildContext, TrackBuildError, course_from_dict, outline, track_to_dict, unit_from_dict
+
+log = logging.getLogger("track_editor")
 
 MAX_ROUNDS = 3
 EDIT_MAX_TOKENS = 8000
@@ -142,7 +145,7 @@ def _propose(ctx, track, instruction, issues):
             return str(data.get("summary", "")).strip(), data["operations"]
         except (json.JSONDecodeError, ValueError, TypeError, KeyError, AttributeError) as e:
             last_error = e
-            print(f"[edit_track] unusable reply ({e}), stop_reason={response.stop_reason} raw={raw[:300]!r}")
+            log.warning("[edit_track] unusable reply (%s), stop_reason=%s", e, response.stop_reason, extra={"raw": raw[:300]})
     raise TrackBuildError(f"העורך לא החזיר פעולות תקינות: {last_error}")
 
 

@@ -10,4 +10,5 @@ psycopg2-binary
 authlib
 itsdangerous
 stripe
+sentry-sdk
 pytest

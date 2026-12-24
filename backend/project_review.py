@@ -10,12 +10,15 @@ rejecting a good submission, or accepting an unread one, because of our own
 parsing failure would be wrong either way.
 """
 
+import logging
 import json
 
 from agent_calls import MODEL, get_client
 from agents import PROJECT_REVIEW_SYSTEM_PROMPT
 from json_utils import extract_json
 from track_builder import TrackBuildError
+
+log = logging.getLogger("project_review")
 
 REVIEW_MAX_TOKENS = 2000
 PARSE_ATTEMPTS = 2
@@ -62,7 +65,7 @@ def review_submission(project: dict, work, index: int, text: str, profile, api_k
                 raise ValueError("empty feedback")
         except (json.JSONDecodeError, ValueError, TypeError, KeyError) as e:
             last_error = e
-            print(f"[review_submission] unusable reply ({e}), raw={raw[:300]!r}")
+            log.warning("[review_submission] unusable reply (%s)", e, extra={"raw": raw[:300]})
             continue
         verdict = "needs_revision" if missing or data.get("verdict") != "accepted" else "accepted"
         return {"verdict": verdict, "met": met, "missing": missing, "feedback": feedback}

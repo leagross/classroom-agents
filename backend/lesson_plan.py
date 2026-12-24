@@ -7,12 +7,15 @@ machine lives in domain/lesson.py and is driven by
 orchestrator.autonomous_beat_events.
 """
 
+import logging
 import json
 import os
 
 from agent_calls import MODEL, get_client
 from agents import LESSON_PLAN_SYSTEM_PROMPT
 from json_utils import extract_json
+
+log = logging.getLogger("lesson_plan")
 
 LESSON_PLAN_MODEL = os.environ.get("CLASSROOM_LESSON_PLAN_MODEL", MODEL)
 # Hebrew text tokenizes far less efficiently than English, and a 3-5 activity
@@ -48,7 +51,7 @@ def generate_lesson_plan(topic: str, pool: list, api_key: str | None = None, pro
         )
         raw = "".join(b.text for b in response.content if b.type == "text").strip()
         if response.stop_reason == "max_tokens":
-            print(f"[generate_lesson_plan] response truncated at max_tokens={LESSON_PLAN_MAX_TOKENS}; raw_len={len(raw)}")
+            log.warning("[generate_lesson_plan] response truncated at max_tokens=%s; raw_len=%s", LESSON_PLAN_MAX_TOKENS, len(raw))
         try:
             plan = extract_json(raw)
             if not isinstance(plan, dict):
@@ -86,6 +89,6 @@ def generate_lesson_plan(topic: str, pool: list, api_key: str | None = None, pro
             return plan
         except (json.JSONDecodeError, ValueError, AttributeError, TypeError) as e:
             last_error = e
-            print(f"[generate_lesson_plan] malformed plan JSON, retrying: {e}; raw={raw[:300]!r}")
+            log.warning("[generate_lesson_plan] malformed plan JSON, retrying: %s", e, extra={"raw": raw[:300]})
 
     raise LessonPlanGenerationError(f"לא הצלחתי לבנות מערך שיעור תקין: {last_error}")

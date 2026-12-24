@@ -149,10 +149,10 @@ def test_analysis_tolerates_prose_around_json(fake_anthropic):
     assert topics == ["א", "ב"]
 
 
-def test_analysis_failure_logs_what_the_model_said(fake_anthropic, capsys):
+def test_analysis_failure_logs_what_the_model_said(fake_anthropic, caplog):
     fake_anthropic([(lambda s, p: "מנתח מטרות" in s, "אני לא יכול לעזור בזה")])
     from domain.learner import LearnerProfile
     from track_builder import TrackBuildError
     with pytest.raises(TrackBuildError):
         track_service.analyze_goal("מטרה", LearnerProfile.from_dict({**PROFILE, "topic": "x"}), "k")
-    assert "אני לא יכול לעזור" in capsys.readouterr().out
+    assert any("אני לא יכול לעזור" in getattr(r, "raw", "") for r in caplog.records)

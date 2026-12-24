@@ -26,6 +26,7 @@ understood=False — re-teaching costs the student a repeat, while the old
 default cost them the understanding.
 """
 
+import logging
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -34,6 +35,8 @@ from agents import TEACHER, VERIFIER_SYSTEM_PROMPT
 from domain.learner import PRESUMED_KNOWN, InvalidProfileError, LearnerProfile
 
 import os
+
+log = logging.getLogger("teacher_actions")
 
 VERIFIER_MODEL = os.environ.get("CLASSROOM_VERIFIER_MODEL", "claude-haiku-5-5")
 VERIFIER_MAX_TOKENS = 300
@@ -296,7 +299,7 @@ def verify_answer(topic: str, answer: str, api_key: str | None = None) -> tuple[
     if not verdict:
         # An unparseable verdict is logged rather than silently treated as a
         # clean pass, so a verifier that has started failing is visible.
-        print("[verify_answer] empty verdict from verifier; treating as pass")
+        log.warning("[verify_answer] empty verdict from verifier; treating as pass")
         return True, ""
     if verdict.startswith("תקין"):
         return True, ""
@@ -337,7 +340,7 @@ def generate_verified(generate, topic: str, api_key: str | None = None, *, reche
     if recheck_last:
         ok, _ = verify_answer(topic, text, api_key=api_key)
         return Verified(text, ok)
-    print(f"[generate_verified] verification retries exhausted for {topic!r}; delivering last attempt")
+    log.warning("[generate_verified] verification retries exhausted; delivering last attempt")
     return Verified(text, False)
 
 
@@ -359,7 +362,7 @@ def run_action(action: TeacherAction, session, lesson, api_key: str | None = Non
     try:
         return action.parse(raw)
     except TeacherOutputParseError as first_error:
-        print(f"[run_action] {type(action).__name__} parse failed, retrying with format reminder: {first_error}")
+        log.warning("[run_action] %s parse failed, retrying with format reminder: %s", type(action).__name__, first_error)
         raw = _generate_verified(action, session, lesson, api_key, extra_instruction=FORMAT_REMINDER)
         try:
             return action.parse(raw)
@@ -367,5 +370,5 @@ def run_action(action: TeacherAction, session, lesson, api_key: str | None = Non
             fallback = action.fallback()
             if fallback is None:
                 raise
-            print(f"[run_action] {type(action).__name__} parse failed twice, using fallback: {second_error}")
+            log.warning("[run_action] %s parse failed twice, using fallback: %s", type(action).__name__, second_error)
             return fallback
