@@ -98,6 +98,7 @@ class SessionRepository:
             resume_mode=lesson.resume_mode.value if lesson.resume_mode else None,
             homework_delivered=lesson.homework_delivered,
             usage=session.usage.to_dict() if session.usage.calls else None,
+            after_lesson=session.after,
         )
 
     def add_message(self, session_id: str, msg):

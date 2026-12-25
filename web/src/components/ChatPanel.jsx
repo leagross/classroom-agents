@@ -1,4 +1,5 @@
 import UsageNote from "./UsageNote";
+import AfterLesson from "./AfterLesson";
 import { useEffect, useRef, useState } from "react";
 import { sendMessageStream } from "../lib/api/chat";
 import useSpeechRecognition from "../hooks/useSpeechRecognition";
@@ -58,6 +59,7 @@ export default function ChatPanel({
   const [flashcards, setFlashcards] = useState(null);
   // Which surface is centred: the conversation, or the board/presentation.
   const [focus, setFocus] = useState("chat");
+  const [afterOpen, setAfterOpen] = useState(false); // stages 4-7 instead of the classroom
   const chatRef = useRef(null);
   const fileInputRef = useRef(null);
   const streamingElRef = useRef(null);
@@ -79,6 +81,7 @@ export default function ChatPanel({
     setQuizQuestions(null);
     setFlashcards(null);
     setFocus("chat");
+    setAfterOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
@@ -153,6 +156,8 @@ export default function ChatPanel({
     enabled: Boolean(plan?.presentation),
   });
 
+  const lessonOver = Boolean(plan?.activities) && activityIndex >= plan.activities.length;
+
   function handleExportSummary() {
     downloadLessonSummary({ topic, poolNames, plan, boardPages: board.pagesText(), quizQuestions, flashcards });
   }
@@ -186,6 +191,15 @@ export default function ChatPanel({
         <button className="quiz-btn" onClick={() => setQuizOpen(true)}>📝 בוחן על השיעור</button>
       </div>
 
+      {lessonOver && (
+        <div className="after-bar">
+          <span>{afterOpen ? "אחרי השיעור" : "השיעור הסתיים."}</span>
+          <button className="btn btn-primary" onClick={() => setAfterOpen((v) => !v)}>
+            {afterOpen ? "חזרה לשיחה" : "לשאלות, תרגול ושיעורי בית"}
+          </button>
+        </div>
+      )}
+      {afterOpen ? <AfterLesson sessionId={sessionId} /> : (
       <ClassroomStage focus={focus} board={boardPanel}>
       <div className="chat-messages" ref={chatRef} role="log" aria-live="polite" aria-relevant="additions" aria-label="השיחה בכיתה">
         {messages.map((m, i) => (
@@ -255,6 +269,7 @@ export default function ChatPanel({
         >{tts.enabled ? "🔊" : "🔇"}</button>
       </div>
       </ClassroomStage>
+      )}
 
       <QuizModal
         open={quizOpen}

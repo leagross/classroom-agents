@@ -22,7 +22,8 @@ class FeedbackHomeworkFlow(StateMachine):
     ALLOWED_TRANSITIONS = {
         FeedbackState.GIVING_FEEDBACK: {FeedbackState.BUILDING_HOMEWORK},
         FeedbackState.BUILDING_HOMEWORK: {FeedbackState.AWAITING_SUBMISSION},
-        FeedbackState.AWAITING_SUBMISSION: {FeedbackState.GRADING},
+        # DONE without grading: the student chose to skip the homework.
+        FeedbackState.AWAITING_SUBMISSION: {FeedbackState.GRADING, FeedbackState.DONE},
         FeedbackState.GRADING: {FeedbackState.FOLLOWING_UP, FeedbackState.DONE},
         # After addressing gaps the student resubmits; or explicitly moves on anyway.
         FeedbackState.FOLLOWING_UP: {FeedbackState.AWAITING_SUBMISSION, FeedbackState.DONE},

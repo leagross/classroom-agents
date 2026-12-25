@@ -59,6 +59,8 @@ class Session:
     slides_by_activity: dict = field(default_factory=dict)
     # What this lesson has cost so far (tokens per model); see usage.py.
     usage: Usage = field(default_factory=Usage)
+    # Stages 4-7 once the lesson is over (after_lesson.py); None before that.
+    after: dict | None = None
 
     def transcript_text(self):
         lines = [f"נושא השיעור: {self.topic}"]
@@ -156,6 +158,7 @@ def get_session(session_id: str) -> Session:
         pool_turn_index=row["pool_turn_index"],
         next_jester_round=row["next_jester_round"],
         lesson=lesson_from_row(row),
+        after=row.get("after_lesson"),
         syllabus_id=row.get("syllabus_id"),
         syllabus_lesson_index=row.get("syllabus_lesson_index"),
         usage=Usage.from_dict(row.get("usage")),

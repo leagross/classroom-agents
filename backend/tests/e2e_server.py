@@ -22,6 +22,7 @@ import main  # noqa: E402
 import track_builder as tb  # noqa: E402
 from domain.teacher_actions import BOARD_MARKER, UNDERSTOOD_MARKER  # noqa: E402
 from tests.conftest import FakeClient, is_verifier  # noqa: E402
+from tests.test_after_lesson import EXERCISE  # noqa: E402
 from tests.helpers import valid_track  # noqa: E402,F401
 from tests.test_discussion import Talk  # noqa: E402
 from tests.test_orchestrator_pipeline import PLAN  # noqa: E402
@@ -45,6 +46,10 @@ LESSON_RULES = [
 SCRIPT = [
     *LESSON_RULES,
     ANALYSIS,
+    (lambda s, p: "בונה תרגיל אחד" in s, json.dumps(EXERCISE)),
+    (lambda s, p: "בודק פתרון" in s, json.dumps({"verdict": "accepted", "feedback": "עובד"})),
+    (lambda s, p: "בסוף שיעור ותרגול" in s, json.dumps({"feedback": "כל הכבוד", "homework": "כתוב עוד"})),
+    (lambda s, p: "בודק שיעורי בית" in s, json.dumps({"grade": 90, "feedback": "טוב", "gaps": []})),
     (lambda s, p: "בונה מסלולי" in s, json.dumps(rich_track())),
     (lambda s, p: "מבקר כיסוי" in s, json.dumps({"issues": []})),
     (lambda s, p: "בודק עקביות" in s, json.dumps({"issues": []})),
