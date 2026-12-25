@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 import main
 import track_service
 from domain.project_work import ProjectWork, ProjectWorkError, StageState
-from tests.test_project import ONE_UNIT, drafted, project
+from tests.test_project import CHECK_OK, ONE_UNIT, drafted, project
 from tests.test_track_builder import COVERAGE_OK, builder, track_json
 from tests.test_track_service import ANALYSIS, PROFILE, SRC
 
@@ -73,7 +73,7 @@ def review(verdict="accepted", missing=None, feedback="משוב"):
 def ready(client, fake_anthropic, *reviews):
     it = iter(reviews)
     fake_anthropic([ANALYSIS, builder(json.dumps(track_json())), COVERAGE_OK,
-                    (lambda s, p: "מתכנן פרויקט" in s, json.dumps(project(ONE_UNIT))),
+                    (lambda s, p: "מתכנן פרויקט" in s, json.dumps(project(ONE_UNIT))), CHECK_OK,
                     (lambda s, p: "בודק הגשות" in s, lambda p: next(it))])
     tid = client.post("/api/track/draft", headers=H, json={"goal": "ללמוד", "profile": PROFILE, "sources": SRC}).json()["id"]
     client.post(f"/api/track/{tid}/approve")

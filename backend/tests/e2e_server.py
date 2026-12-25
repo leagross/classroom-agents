@@ -47,6 +47,7 @@ SCRIPT = [
     ANALYSIS,
     (lambda s, p: "בונה מסלולי" in s, json.dumps(rich_track())),
     (lambda s, p: "מבקר כיסוי" in s, json.dumps({"issues": []})),
+    (lambda s, p: "בודק עקביות" in s, json.dumps({"issues": []})),
     (lambda s, p: "מתכנן פרויקט" in s, json.dumps(project(ONE_UNIT))),
     (lambda s, p: "בודק הגשות" in s, REVIEW),
     (lambda s, p: "מתכנן מערכי שיעור" in s, json.dumps(PLAN)),

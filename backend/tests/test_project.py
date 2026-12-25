@@ -5,10 +5,11 @@ from fastapi.testclient import TestClient
 
 import main
 import track_service
-from project_builder import validate_project
+from domain.learner import LearnerProfile
+from project_builder import build_project, validate_project
 from tests.test_track_builder import COVERAGE_OK, SRC, builder, track_json
 from tests.test_track_service import ANALYSIS, PROFILE
-from track_builder import track_from_dict
+from track_builder import TrackBuildError, track_from_dict
 
 
 def two_course_track():
@@ -48,9 +49,12 @@ def client():
     return TestClient(main.app)
 
 
+CHECK_OK = (lambda s, p: "בודק עקביות" in s, json.dumps({"issues": []}))
+
+
 def drafted(client, fake_anthropic, *project_replies):
     it = iter(project_replies)
-    fake_anthropic([ANALYSIS, builder(json.dumps(track_json())), COVERAGE_OK,
+    fake_anthropic([ANALYSIS, builder(json.dumps(track_json())), COVERAGE_OK, CHECK_OK,
                     (lambda s, p: "מתכנן פרויקט" in s, lambda p: next(it))])
     tid = client.post("/api/track/draft", headers={"X-Anthropic-Key": "k"},
                       json={"goal": "ללמוד", "profile": PROFILE, "sources": SRC}).json()["id"]
@@ -89,3 +93,25 @@ def test_failed_revision_keeps_previous_project(client, fake_anthropic):
     r = client.post(f"/api/track/{tid}/project", headers=H, json={"feedback": "x"})
     assert r.status_code == 502 and r.json()["detail"]["issues"]
     assert client.get(f"/api/track/{tid}").json()["project"]["title"] == "אפליקציה"
+
+
+def test_a_contradiction_found_by_the_reviewer_is_sent_back_to_the_designer(fake_anthropic):
+    designs, verdicts = [], iter([{"issues": ["שלב 3 בוחר מחדש"]}, {"issues": []}])
+
+    def design(prompt):
+        designs.append(prompt)
+        return json.dumps(project())
+
+    fake_anthropic([(lambda s, p: "בודק עקביות" in s, lambda p: json.dumps(next(verdicts))),
+                    (lambda s, p: "מתכנן פרויקט" in s, design)])
+    profile = LearnerProfile(**{"topic": "ללמוד", **PROFILE})
+    build_project("ללמוד", profile, two_course_track(), "k", feedback="קצר יותר")
+    assert len(designs) == 2 and "שלב 3 בוחר מחדש" in designs[1]
+    assert "קצר יותר" in designs[1]  # the learner's request is not dropped on the second round
+
+
+def test_a_reviewer_that_cannot_answer_is_not_approval(fake_anthropic):
+    fake_anthropic([(lambda s, p: "בודק עקביות" in s, "לא יודע"),
+                    (lambda s, p: "מתכנן פרויקט" in s, json.dumps(project()))])
+    with pytest.raises(TrackBuildError):
+        build_project("ללמוד", LearnerProfile(**{"topic": "ללמוד", **PROFILE}), two_course_track(), "k")
