@@ -1,3 +1,4 @@
+import SimpleText from "../SimpleText";
 import { useState } from "react";
 import { openDiscussion, sendDiscussionMessage } from "../../lib/api/track";
 
@@ -48,7 +49,7 @@ export default function Discussion({ trackId, unit, onChange }) {
         {thread.messages.map((m, i) => (
           <div key={i} className={"disc-msg " + ROLE[m.role]}>
             <div className="disc-name">{m.name}</div>
-            <div>{m.text}</div>
+            <SimpleText text={m.text} />
           </div>
         ))}
       </div>

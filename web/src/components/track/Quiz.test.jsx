@@ -41,3 +41,14 @@ describe("Quiz", () => {
     expect(screen.getByText(/נכתב מנושא היחידה בלבד/)).toBeInTheDocument();
   });
 });
+
+describe("Quiz score line", () => {
+  const result = (score) => ({ score, total: 4, results: unit.quiz.map(() => ({ correct: true, correct_index: 0, explanation: "" })) });
+
+  it.each([[3, "עברת את הבוחן."], [4, "עברת את הבוחן."], [2, "צריך לפחות 75%"]])("says whether %i out of 4 passes", async (score, text) => {
+    gradeUnitQuiz.mockResolvedValue(result(score));
+    render(<Quiz trackId="t" unit={unit} onGraded={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: /בדוק תשובות/ }));
+    expect(await screen.findByRole("status")).toHaveTextContent(text);
+  });
+});

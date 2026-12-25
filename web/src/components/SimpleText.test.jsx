@@ -24,3 +24,15 @@ describe("SimpleText", () => {
     expect(render(<SimpleText text={"```\nקוד שלא נסגר"} />).container.querySelector("pre")).toHaveTextContent("קוד שלא נסגר");
   });
 });
+
+describe("SimpleText task lists", () => {
+  it("draws a checkbox instead of printing the brackets", () => {
+    const { container } = render(<SimpleText text={"* [ ] יש הסבר\n* [x] כבר עשיתי\n* רגיל"} />);
+    const boxes = container.querySelectorAll('input[type="checkbox"]');
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0].checked).toBe(false);
+    expect(boxes[1].checked).toBe(true);
+    expect(container.textContent).not.toContain("[");
+    expect(container.querySelectorAll("li")).toHaveLength(3);
+  });
+});

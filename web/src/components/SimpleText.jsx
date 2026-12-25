@@ -1,11 +1,22 @@
 import { Fragment } from "react";
 
 /** Just enough Markdown for written study material: ## headings, lists,
- *  ``` code blocks and **bold**. Everything is rendered as React text, never
+ *  ``` code blocks, task checkboxes and **bold**. Everything is rendered as React text, never
  *  as HTML, so nothing in the material can inject markup. */
 function inline(text) {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith("**") && part.endsWith("**") ? <b key={i}>{part.slice(2, -2)}</b> : <Fragment key={i}>{part}</Fragment>
+  );
+}
+
+/** One list item; a Markdown task ("[ ] ...") gets a real checkbox to tick while working. */
+function item(text, key) {
+  const task = text.match(/^\[([ xX])\]\s+(.*)$/);
+  if (!task) return <li key={key}>{inline(text)}</li>;
+  return (
+    <li key={key} className="st-task">
+      <label><input type="checkbox" defaultChecked={task[1] !== " "} /> {inline(task[2])}</label>
+    </li>
   );
 }
 
@@ -29,7 +40,7 @@ export default function SimpleText({ text }) {
       const items = [];
       while (i < lines.length && /^\s*([-*]|\d+\.)\s/.test(lines[i]) && /^\s*\d+\./.test(lines[i]) === ordered) items.push(lines[i++].replace(/^\s*([-*]|\d+\.)\s/, ""));
       const Tag = ordered ? "ol" : "ul";
-      out.push(<Tag key={out.length}>{items.map((t, j) => <li key={j}>{inline(t)}</li>)}</Tag>);
+      out.push(<Tag key={out.length}>{items.map(item)}</Tag>);
     } else if (!line.trim()) {
       i++;
     } else {

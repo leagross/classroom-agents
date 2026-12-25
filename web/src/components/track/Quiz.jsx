@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { gradeUnitQuiz } from "../../lib/api/track";
 
+// The same threshold as PASS_RATIO in backend/track_service.py.
+const PASS_RATIO = 0.75;
+
 export default function Quiz({ trackId, unit, onGraded }) {
   const [answers, setAnswers] = useState(unit.quiz.map(() => null));
   const [result, setResult] = useState(null);
@@ -41,7 +44,10 @@ export default function Quiz({ trackId, unit, onGraded }) {
       {error && <p role="alert" className="setup-error">{error}</p>}
       {result ? (
         <>
-          <p className="um-score">ציון: {result.score} מתוך {result.total}. כדי לסיים את היחידה צריך לפחות 75%.</p>
+          <p className="um-score" role="status">
+            ציון: {result.score} מתוך {result.total}.{" "}
+            {result.score / result.total >= PASS_RATIO ? "עברת את הבוחן." : "כדי לסיים את היחידה צריך לפחות 75%."}
+          </p>
           <button className="btn btn-ghost" onClick={() => { setResult(null); setAnswers(unit.quiz.map(() => null)); }}>
             נסה שוב
           </button>
