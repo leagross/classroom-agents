@@ -21,7 +21,7 @@ log = logging.getLogger("usage")
 # USD per million tokens (input, output), by model family: matched on a
 # substring of the model name. These are assumptions to check against the
 # current price list; override with CLASSROOM_PRICES='{"sonnet": [3, 15]}'.
-DEFAULT_PRICES = {"haiku": (1.0, 5.0), "sonnet": (3.0, 15.0), "opus": (5.0, 25.0)}
+DEFAULT_PRICES = {"haiku": (0.1, 0.5), "sonnet": (2.0, 10.0), "opus": (4.0, 20.0)}
 
 
 def prices() -> dict:
@@ -136,6 +136,30 @@ def record_response(model, usage_obj):
     meter.record(model, inp, getattr(usage_obj, "output_tokens", 0) or 0)
 
 
+# The models think before they answer, and thinking counts against max_tokens.
+# Each caller's max_tokens is the size of the ANSWER it expects; without room on
+# top, a short limit can be spent entirely on thinking and the reply arrives
+# empty or cut off. A higher ceiling costs nothing by itself: only tokens
+# actually produced are billed.
+THINKING_ROOM = 8000
+NON_STREAMING_LIMIT = 21_000  # above this the SDK refuses a non-streaming call
+
+
+def with_thinking_room(kwargs: dict) -> dict:
+    asked = kwargs.get("max_tokens")
+    if not asked:
+        return kwargs
+    return {**kwargs, "max_tokens": max(asked, min(asked + THINKING_ROOM, NON_STREAMING_LIMIT))}
+
+
+def _warn_if_unfinished(model, response):
+    """Say why a reply is unusable, whichever caller then rejects it."""
+    stop = getattr(response, "stop_reason", None)
+    blocks = [getattr(b, "type", "?") for b in (getattr(response, "content", None) or [])]
+    if stop in ("max_tokens", "refusal") or "text" not in blocks:
+        log.warning("[model] no complete answer: stop_reason=%s blocks=%s", stop, blocks, extra={"model": model})
+
+
 class _MeteredStream:
     """Wraps anthropic's messages.stream(): usage is only known once the stream ends."""
 
@@ -149,7 +173,9 @@ class _MeteredStream:
     def __exit__(self, exc_type, exc, tb):
         try:
             if exc_type is None:
-                record_response(self._model, self._stream.get_final_message().usage)
+                final = self._stream.get_final_message()
+                _warn_if_unfinished(self._model, final)
+                record_response(self._model, final.usage)
         except Exception as e:  # noqa: BLE001 — measuring must never break a lesson
             log.warning("[usage] could not read streamed usage: %r", e)
         return self._inner.__exit__(exc_type, exc, tb)
@@ -160,7 +186,8 @@ class _MeteredMessages:
         self._messages = messages
 
     def create(self, *args, **kwargs):
-        response = self._messages.create(*args, **kwargs)
+        response = self._messages.create(*args, **with_thinking_room(kwargs))
+        _warn_if_unfinished(kwargs.get("model"), response)
         try:
             record_response(kwargs.get("model"), getattr(response, "usage", None))
         except Exception as e:  # noqa: BLE001
@@ -168,7 +195,7 @@ class _MeteredMessages:
         return response
 
     def stream(self, *args, **kwargs):
-        return _MeteredStream(self._messages.stream(*args, **kwargs), kwargs.get("model"))
+        return _MeteredStream(self._messages.stream(*args, **with_thinking_room(kwargs)), kwargs.get("model"))
 
     def __getattr__(self, name):
         return getattr(self._messages, name)

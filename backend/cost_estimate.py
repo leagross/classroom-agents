@@ -72,6 +72,6 @@ def estimate(minutes: int, uploads: int = 0) -> dict:
         "build": _view(build_low, build_high),
         "study": _view(study_low, study_high),
         "model": MODEL,
-        "left_out": ["דיון בכיתה", "עבודה על הפרויקט"],
+        "left_out": ["דיון בכיתה", "עבודה על הפרויקט", "טוקני החשיבה של המודל (יכולים להגדיל משמעותית)"],
         "estimate": True,
     }

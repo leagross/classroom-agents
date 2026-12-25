@@ -208,8 +208,11 @@ def review_coverage(track: Track, ctx: BuildContext) -> list:
             issues = extract_json(raw)["issues"]
             if isinstance(issues, list):
                 return [str(i) for i in issues]
-        except (json.JSONDecodeError, ValueError, TypeError, KeyError):
-            pass
+        except (json.JSONDecodeError, ValueError, TypeError, KeyError) as e:
+            log.warning("[review_coverage] unusable reply (%s), stop_reason=%s", e, response.stop_reason,
+                        extra={"raw": raw[:300]})
+            continue
+        log.warning("[review_coverage] unusable reply ('issues' is not a list)", extra={"raw": raw[:300]})
     # A reviewer that can't answer must not count as "no issues".
     raise TrackBuildError("מבקר הכיסוי לא החזיר תשובה תקינה")
 

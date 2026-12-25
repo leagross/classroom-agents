@@ -35,7 +35,7 @@ def test_usage_adds_up_per_model():
 def test_cost_is_tokens_times_price_and_unknown_models_have_no_cost():
     u = Usage()
     u.record("claude-sonnet-5-5", 1_000_000, 1_000_000)
-    assert u.cost_usd() == 18.0  # 3 + 15
+    assert u.cost_usd() == 12.0  # 2 + 10
     u.record("some-other-model", 10, 10)
     assert u.cost_usd() is None  # a partial sum would pass for a total
 
@@ -46,7 +46,7 @@ def test_prices_can_be_overridden(monkeypatch):
     u.record("claude-sonnet-5-5", 1_000_000, 1_000_000)
     assert u.cost_usd() == 3.0
     monkeypatch.setenv("CLASSROOM_PRICES", "not json")
-    assert u.cost_usd() == 18.0  # falls back, does not crash a lesson
+    assert u.cost_usd() == 12.0  # falls back, does not crash a lesson
 
 
 def test_round_trip_survives_garbage():
@@ -89,3 +89,29 @@ def test_later_work_on_a_track_adds_to_the_same_total(client, fake_anthropic):
     before = client.get(f"/api/track/{tid}").json()["usage"]["calls"]
     client.post(f"/api/track/{tid}/approve")
     assert client.get(f"/api/track/{tid}").json()["usage"]["calls"] == before  # no model call, no cost
+
+
+def test_every_call_gets_room_for_thinking_on_top_of_its_answer_size():
+    assert usage.with_thinking_room({"max_tokens": 100})["max_tokens"] == 100 + usage.THINKING_ROOM
+    # never above what a non-streaming call may ask, and never below what the caller asked
+    assert usage.with_thinking_room({"max_tokens": 16000})["max_tokens"] == usage.NON_STREAMING_LIMIT
+    assert usage.with_thinking_room({"max_tokens": 30000})["max_tokens"] == 30000
+
+
+def test_the_limit_is_raised_on_the_real_call_and_an_unfinished_reply_is_logged(caplog):
+    seen = {}
+
+    class Reply:
+        stop_reason = "max_tokens"
+        content = [type("B", (), {"type": "thinking"})()]
+        usage = None
+
+    class Messages:
+        def create(self, **kwargs):
+            seen.update(kwargs)
+            return Reply()
+
+    client = usage.metered(type("C", (), {"messages": Messages()})())
+    client.messages.create(model="claude-sonnet-5-5", max_tokens=1000)
+    assert seen["max_tokens"] == 9000
+    assert "stop_reason=max_tokens" in caplog.text and "thinking" in caplog.text
