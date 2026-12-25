@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Sidebar from "../components/Sidebar";
 import SetupForm from "../components/SetupForm";
 import SyllabusBuilder from "../components/SyllabusBuilder";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import SyllabusView from "../components/SyllabusView";
 import ChatPanel from "../components/ChatPanel";
 import SettingsModal from "../components/SettingsModal";
@@ -23,6 +23,18 @@ export default function Classroom() {
   const [dashboardOpen, setDashboardOpen] = useState(false);
   const [hasKey, setHasKey] = useState(!!getStoredApiKey());
   const [sidebarRefresh, setSidebarRefresh] = useState(0);
+
+  // /app?lesson=<id>&back=<unit page> — how a course unit opens its lesson here.
+  const [params] = useSearchParams();
+  const requested = params.get("lesson");
+  const back = params.get("back");
+  // Only a path inside the courses: never follow an arbitrary address from the URL.
+  const backTo = back?.startsWith("/courses/") && session?.id === requested ? back : null;
+
+  useEffect(() => {
+    if (requested) handleSelectLesson(requested);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requested]);
 
   function bumpSidebar() {
     setSidebarRefresh((n) => n + 1);
@@ -90,6 +102,7 @@ export default function Classroom() {
         <div className="classroom-topbar">
           <button className="settings-btn" title="מפתח API אישי" onClick={() => setSettingsOpen(true)}>🔑</button>
           <button className="settings-btn" title="ההתקדמות שלי" onClick={() => setDashboardOpen(true)}>📊</button>
+          {backTo && <Link className="btn btn-ghost" to={backTo}>→ חזרה ליחידה</Link>}
           <div className="spacer" />
           <AuthArea refreshKey={sidebarRefresh} />
         </div>

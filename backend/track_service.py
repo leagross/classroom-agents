@@ -20,6 +20,7 @@ from json_utils import extract_json
 from domain.project_work import ProjectWork, ProjectWorkError
 from project_builder import build_project, validate_project
 from track_editor import edit_track
+import unit_classroom
 import unit_discussion
 from upload_check import NotTextError, require_text  # noqa: F401 — NotTextError is re-exported for the routes
 import usage
@@ -387,6 +388,23 @@ def _content_for(record: TrackRecord, unit_id: str):
     if content is None:
         raise ProjectWorkError("היחידה עוד לא נכתבה")
     return unit, content
+
+
+def has_unit_classroom(record: TrackRecord, unit_id: str) -> bool:
+    _, content = _content_for(record, unit_id)
+    return unit_classroom.existing_session(content) is not None
+
+
+@_costs_money
+def open_unit_classroom(record: TrackRecord, unit_id: str, user_email=None, api_key=None):
+    """The live-classroom session for a unit. Planned once; later calls return
+    the same session, so coming back costs nothing and keeps the conversation."""
+    unit, content = _content_for(record, unit_id)
+    session = unit_classroom.existing_session(content)
+    if session is None:
+        session = unit_classroom.open_session(unit, content, record.profile, user_email, api_key)
+        _store(record)
+    return session
 
 
 @_costs_money

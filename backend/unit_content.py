@@ -143,10 +143,12 @@ def grade_quiz(content: dict, answers: list) -> dict:
     quiz = content["quiz"]
     if not isinstance(answers, list) or len(answers) != len(quiz):
         raise ValueError("מספר התשובות לא תואם למספר השאלות")
-    results, score = [], 0
+    results, score, missed = [], 0, []
     for q, a in zip(quiz, answers):
         ok = isinstance(a, int) and not isinstance(a, bool) and a == q["correct_index"]
         score += ok
+        if not ok:
+            missed.append(len(results))
         results.append({"correct": ok, "correct_index": q["correct_index"], "explanation": q["explanation"]})
-    content["attempts"].append({"score": score, "total": len(quiz)})
+    content["attempts"].append({"score": score, "total": len(quiz), "missed": missed})
     return {"score": score, "total": len(quiz), "results": results}

@@ -3,8 +3,10 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+import billing
 import cost_estimate
 import track_service
+from lesson_plan import LessonPlanGenerationError
 from routers.deps import ApiKey
 from routers.rate_limit import HEAVY_CALL, MODEL_CALL
 from routers.deps import require_profile as _require_profile
@@ -209,6 +211,25 @@ def post_track_discussion(track_id: str, unit_id: str, req: DiscussionMessage, r
                           x_anthropic_key: str | None = ApiKey):
     return _unit_call(track_id, unit_id, request,
                       lambda r: track_service.post_discussion_message(r, unit_id, req.text, x_anthropic_key))
+
+
+@router.post("/api/track/{track_id}/unit/{unit_id}/classroom", dependencies=[HEAVY_CALL])
+def open_track_classroom(track_id: str, unit_id: str, request: Request,
+                         x_anthropic_key: str | None = ApiKey):
+    """Enter the live classroom for this unit. The client then loads the
+    session like any saved lesson (GET /api/session/{id})."""
+    email = _user_email(request)
+
+    def open_it(record):
+        if not track_service.has_unit_classroom(record, unit_id):
+            billing.check_lesson_quota(email)  # a new lesson counts; returning to one doesn't
+        try:
+            session = track_service.open_unit_classroom(record, unit_id, email, x_anthropic_key)
+        except LessonPlanGenerationError as e:
+            raise HTTPException(status_code=502, detail=str(e))
+        return {"session_id": session.id}
+
+    return _unit_call(track_id, unit_id, request, open_it)
 
 
 @router.get("/api/track/{track_id}/unit/{unit_id}")

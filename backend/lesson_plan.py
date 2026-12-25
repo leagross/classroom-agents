@@ -32,7 +32,8 @@ class LessonPlanGenerationError(Exception):
     pass
 
 
-def generate_lesson_plan(topic: str, pool: list, api_key: str | None = None, profile=None) -> dict:
+def generate_lesson_plan(topic: str, pool: list, api_key: str | None = None, profile=None,
+                         context: str = "") -> dict:
     """A lesson plan is generated once, as a preview the user can approve or
     regenerate, before any session/DB row exists — same spirit as
     generate_quiz, just earlier in the lifecycle and shaped as an object
@@ -41,6 +42,8 @@ def generate_lesson_plan(topic: str, pool: list, api_key: str | None = None, pro
     user_content = f"נושא השיעור: {topic}\nהתלמידים שישתתפו: {pool_names}"
     if profile is not None:
         user_content += f"\n\nפרופיל התלמיד האנושי:\n{profile.describe()}"
+    if context:
+        user_content += f"\n\n{context}"
     last_error = None
     for _ in range(LESSON_PLAN_MAX_RETRIES):
         response = get_client(api_key).messages.create(

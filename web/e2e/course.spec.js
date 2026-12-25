@@ -47,6 +47,15 @@ test("a course from goal to a finished unit and an accepted project stage", asyn
   await expect(page.locator(".disc-msg")).toHaveCount(4); // opener, the student, the teacher, a classmate
   await expect(page.getByText("היחידה הושלמה")).toBeVisible();
 
+  // From the unit into the live classroom, and back.
+  const unitUrl = page.url();
+  await page.getByRole("button", { name: "כניסה לכיתה" }).click();
+  await page.waitForURL(/\/app\?lesson=/);
+  await expect(page.locator(".topic-bar")).toContainText("שלב 1/");
+  await expect(page.getByRole("log").getByText("זה ההסבר של המורה.").first()).toBeVisible();
+  await page.getByRole("link", { name: /חזרה ליחידה/ }).click();
+  await expect(page).toHaveURL(unitUrl);
+
   // Progress survives a refresh and shows on the list of courses.
   await page.reload();
   await expect(page.locator(".disc-msg")).toHaveCount(4);

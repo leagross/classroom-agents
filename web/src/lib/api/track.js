@@ -79,3 +79,8 @@ export const sendDiscussionMessage = (id, unitId, text) =>
 /** A price range before anything is built (no model call, no key). */
 export const estimateTrackCost = (minutes, uploads = 0) =>
   call(`/api/track/estimate?minutes=${minutes}&uploads=${uploads}`, {}, "לא ניתן היה להעריך עלות");
+
+/** The live-classroom session for a unit (planned on first entry, then reused). */
+export const openUnitClassroom = (id, unitId) =>
+  call(`/api/track/${id}/unit/${unitId}/classroom`, { method: "POST", headers: authHeaders() },
+    "לא הצלחתי לפתוח את הכיתה"); // { session_id }

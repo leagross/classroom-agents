@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import usePageTitle from "../../hooks/usePageTitle";
 import CoursesLayout from "../../components/track/CoursesLayout";
 import CourseNav from "../../components/track/CourseNav";
+import EnterClassroom from "../../components/track/EnterClassroom";
 import Discussion from "../../components/track/Discussion";
 import Quiz from "../../components/track/Quiz";
 import SimpleText from "../../components/SimpleText";
@@ -90,6 +91,7 @@ export default function UnitPage() {
             <h3>{KIND.discussion.icon} דיון</h3>
             <Discussion trackId={id} unit={unit} onChange={refresh} />
           </section>
+          <EnterClassroom trackId={id} unitId={unitId} />
           <div className="um-nav">
             <span className={"cp-badge" + (p.done ? " done" : "")}>
               {p.done ? "היחידה הושלמה ✓" : "להשלמה: בוחן ב-75% ומעלה, ולפחות הודעה אחת בדיון"}
