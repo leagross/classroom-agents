@@ -63,6 +63,13 @@ test("every screen of a course, in the states a student really sees, passes the 
 
   await page.goto(page.url().replace(/\/unit\/.*/, "/project"));
   await page.waitForSelector(".pw-stage");
+  // An empty field still reads right-to-left; typed English flips it.
+  const box = page.locator(".pw-stage textarea").first();
+  if (await box.count()) {
+    await expect(box).toHaveCSS("direction", "rtl");
+    await box.fill("hello");
+    await expect(box).toHaveCSS("direction", "ltr");
+  }
   await audit(page, "project");
   expect(found).toEqual([]);
 });

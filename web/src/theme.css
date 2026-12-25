@@ -123,3 +123,8 @@ a { color: var(--p1); text-decoration: none; }
 
 .st-task { list-style: none; }
 .st-task input { margin-inline-end: 6px; }
+
+/* dir="auto" follows what is typed; an empty field has nothing to follow and
+   would fall back to left-to-right, putting the Hebrew hint on the wrong side. */
+[dir="auto"]:placeholder-shown { direction: rtl; }
+textarea { font-family: inherit; }

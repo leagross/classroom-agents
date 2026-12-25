@@ -104,7 +104,7 @@ function Project({ record, busy, onBuild, onApprove }) {
       ) : changing ? (
         <div className="trk-change">
           <label>מה לשנות בפרויקט?</label>
-          <textarea dir="auto" value={feedback} onChange={(e) => setFeedback(e.target.value)} rows={3} disabled={busy} />
+          <textarea dir="auto" placeholder="כתוב כאן..." value={feedback} onChange={(e) => setFeedback(e.target.value)} rows={3} disabled={busy} />
           <div className="plan-actions">
             <button className="btn btn-primary" onClick={send} disabled={busy || !feedback.trim()}>
               {busy ? "מעדכן ובודק..." : "עדכן את הפרויקט"}
@@ -176,7 +176,7 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
       {changing ? (
         <div className="trk-change">
           <label>מה לשנות? (למשל: להחליף יחידה, להוסיף נושא ולקצר במקום אחר, להסיר קורס)</label>
-          <textarea dir="auto" value={feedback} onChange={(e) => setFeedback(e.target.value)} rows={3} disabled={busy} />
+          <textarea dir="auto" placeholder="כתוב כאן..." value={feedback} onChange={(e) => setFeedback(e.target.value)} rows={3} disabled={busy} />
           <div className="plan-actions">
             <button className="btn btn-primary" onClick={send} disabled={busy || !feedback.trim()}>
               {busy ? "מעדכן ובודק..." : "עדכן את המסלול"}

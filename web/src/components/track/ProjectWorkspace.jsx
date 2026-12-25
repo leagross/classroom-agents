@@ -47,8 +47,8 @@ export default function ProjectWorkspace({ record, busy, onStart, onSubmit }) {
     <section className="pw">
       <h3>עבודה על הפרויקט</h3>
       <p className="pw-caveat">
-        הבדיקה קוראת את מה שהדבקת, ואינה מריצה קוד. כדי שתוצר ייחשב, הדבק את הקוד, את הפלט ואת הטקסטים
-        עצמם. ״התקבל״ פירושו שההגשה כוללת את מה שנדרש, לא שהקוד נבדק בריצה.
+        הבדיקה קוראת רק את מה שהדבקת כאן: היא לא פותחת קבצים או קישורים ואינה מריצה קוד. הדבק את התוצר
+        עצמו. ״התקבל״ פירושו שההגשה כוללת את מה שנדרש.
       </p>
 
       <ol className="pw-stages">
@@ -67,7 +67,7 @@ export default function ProjectWorkspace({ record, busy, onStart, onSubmit }) {
               <div className="pw-submit">
                 <textarea dir="auto"
                   rows={8} value={text} disabled={busy}
-                  placeholder="הדבק כאן את מה שבנית: קוד, פלט ריצה, טקסט..."
+                  placeholder="הדבק כאן את מה שכתבת או בנית..."
                   onChange={(e) => setText(e.target.value)}
                 />
                 <button className="btn btn-primary" onClick={send} disabled={busy || !text.trim()}>
