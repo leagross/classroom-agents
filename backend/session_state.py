@@ -22,6 +22,7 @@ from usage import Usage
 JESTER_EVERY_MIN = 3
 JESTER_EVERY_MAX = 4
 HISTORY_WINDOW = 20
+PEER_WINDOW = 6  # a classmate reacts to what was just said, not to the whole lesson
 
 db.init_db()
 
@@ -62,9 +63,9 @@ class Session:
     # Stages 4-7 once the lesson is over (after_lesson.py); None before that.
     after: dict | None = None
 
-    def transcript_text(self):
+    def transcript_text(self, window: int = HISTORY_WINDOW):
         lines = [f"נושא השיעור: {self.topic}"]
-        for m in self.history[-HISTORY_WINDOW:]:
+        for m in self.history[-window:]:
             lines.append(f"{m.display_name}: {m.content}")
         return "\n".join(lines)
 

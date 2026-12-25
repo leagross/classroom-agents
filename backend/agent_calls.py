@@ -6,10 +6,12 @@ agent's role — it only knows how to talk to the model.
 
 import logging
 import os
+import re
 
 import anthropic
 
 import usage
+from agents import TEACHER
 
 log = logging.getLogger("agent_calls")
 
@@ -25,6 +27,13 @@ LATEX_INSTRUCTION = (
     "אם בתשובה שלך יש נוסחה מתמטית, כתוב אותה בפורמט LaTeX: נוסחה בתוך השורה בין $ $ "
     "(למשל $x^2+1$), ונוסחה בשורה נפרדת בין $$ $$. אל תשתמש בפורמט הזה לשום דבר חוץ מנוסחאות. "
 )
+
+
+def low_effort(model: str) -> dict:
+    """Request arguments that make a simple job think less, which is billed as
+    output. Only for the model families that accept the setting: others (an
+    older model set through the environment) would reject the whole call."""
+    return {"output_config": {"effort": "low"}} if re.search(r"(haiku|sonnet|opus)-5", model or "") else {}
 
 
 class MissingApiKeyError(Exception):
@@ -60,8 +69,15 @@ def build_user_content(text: str, image: dict | None):
 
 
 def call_agent(
-    agent, transcript: str, extra_instruction: str = "", api_key: str | None = None, image: dict | None = None
+    agent, transcript: str, extra_instruction: str = "", api_key: str | None = None, image: dict | None = None,
+    context: str = "",
 ) -> str:
+    """`context` is material that stays the same from turn to turn: it goes
+    after the agent's prompt and is cached, so later turns read it cheaply."""
+    system = agent.system_prompt
+    if context:
+        system = [{"type": "text", "text": system},
+                  {"type": "text", "text": context, "cache_control": {"type": "ephemeral"}}]
     user_text = (
         f"{transcript}\n\n"
         f"הגב כעת כ-{agent.display_name}, בהתאם לכללים שלך. "
@@ -72,8 +88,10 @@ def call_agent(
     response = get_client(api_key).messages.create(
         model=MODEL,
         max_tokens=AGENT_MAX_TOKENS,
-        system=agent.system_prompt,
+        system=system,
         messages=[{"role": "user", "content": build_user_content(user_text, image)}],
+        # The classmates add colour; only the teacher needs to think hard.
+        **({} if agent.key == TEACHER.key else low_effort(MODEL)),
     )
     block_types = [b.type for b in response.content]
     text = "".join(block.text for block in response.content if block.type == "text").strip()
@@ -104,6 +122,7 @@ def call_agent_stream(agent, transcript: str, api_key: str | None = None):
         max_tokens=AGENT_MAX_TOKENS,
         system=agent.system_prompt,
         messages=[{"role": "user", "content": user_content}],
+        **low_effort(MODEL),  # only classmates stream; the teacher is verified first
     ) as stream:
         for text in stream.text_stream:
             yield text

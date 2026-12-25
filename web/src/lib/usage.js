@@ -7,6 +7,16 @@ export function formatUsage(usage) {
   return `${k} טוקנים${cost} (הערכה)`;
 }
 
+/** One line per kind of call, for "where did it go". */
+export function formatBreakdown(usage) {
+  return (usage?.breakdown || []).map((row) => ({
+    kind: row.kind,
+    text: formatUsage(row).replace(" (הערכה)", "") +
+      ` · ${row.calls} קריאות` +
+      (row.cache_read_tokens ? ` · ${Math.round((100 * row.cache_read_tokens) / row.input_tokens)}% מהקלט מהמטמון` : ""),
+  }));
+}
+
 const money = (v) => (v == null ? null : v < 0.01 ? "<$0.01" : `$${v.toFixed(2)}`);
 
 /** "$0.13–$0.81", or tokens when a model has no known price. */

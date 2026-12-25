@@ -84,6 +84,8 @@ class FakeMessages:
 
     def _reply_for(self, system, messages):
         self.calls.append({"system": system, "messages": messages})
+        if isinstance(system, list):  # system blocks: matchers see their text
+            system = "\n".join(b["text"] for b in system)
         prompt = str(messages)
         for matcher, reply in self._script:
             if matcher(system or "", prompt):

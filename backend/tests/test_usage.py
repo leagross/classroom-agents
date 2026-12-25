@@ -115,3 +115,23 @@ def test_the_limit_is_raised_on_the_real_call_and_an_unfinished_reply_is_logged(
     client.messages.create(model="claude-sonnet-5-5", max_tokens=1000)
     assert seen["max_tokens"] == 9000
     assert "stop_reason=max_tokens" in caplog.text and "thinking" in caplog.text
+
+
+def test_calls_are_split_by_job_and_cache_reads_cost_less():
+    from agents import TEACHER, VERIFIER_SYSTEM_PROMPT
+
+    with usage.measure() as meter:
+        usage.record_response("claude-sonnet-5-5", _Resp(0, 0, cr=1_000_000),
+                              [{"type": "text", "text": TEACHER.system_prompt}, {"type": "text", "text": "x"}])
+        usage.record_response("claude-haiku-5-5", _Resp(10, 5), VERIFIER_SYSTEM_PROMPT)
+    lines = meter.summary()["breakdown"]
+    assert [x["kind"] for x in lines] == ["המורה", "בדיקת עובדות"]
+    assert lines[0]["cost_usd"] == 0.1 and lines[0]["cache_read_tokens"] == 1_000_000  # 5% of $2
+    again = Usage.from_dict(meter.to_dict())
+    assert again.breakdown() == meter.breakdown()
+
+
+def test_usage_stored_before_the_split_still_loads():
+    old = {"by_model": {"claude-sonnet-5-5": {"input": 1_000_000, "output": 0, "calls": 1}}}
+    loaded = Usage.from_dict(old)
+    assert loaded.cost_usd() == 2.0 and loaded.breakdown() == []

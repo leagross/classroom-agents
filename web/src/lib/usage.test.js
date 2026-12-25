@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatRange, formatUsage } from "./usage";
+import { formatRange, formatBreakdown, formatUsage } from "./usage";
 
 describe("formatRange", () => {
   it("shows a dollar range, collapsing an equal one", () => {
@@ -26,4 +26,10 @@ describe("formatUsage", () => {
     expect(formatUsage({ calls: 1, input_tokens: 400, output_tokens: 100, cost_usd: 0.002 })).toContain("<0.01");
     expect(formatUsage({ calls: 1, input_tokens: 400, output_tokens: 100, cost_usd: null })).toBe("500 טוקנים (הערכה)");
   });
+});
+
+it("the breakdown names each kind and how much came from the cache", () => {
+  const [row] = formatBreakdown({ breakdown: [{ kind: "המורה", calls: 2, input_tokens: 2000, output_tokens: 100, cache_read_tokens: 1000, cost_usd: 0.02 }] });
+  expect(row.kind).toBe("המורה");
+  expect(row.text).toBe("2.1K טוקנים · כ-$0.02 · 2 קריאות · 50% מהקלט מהמטמון");
 });

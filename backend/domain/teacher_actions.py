@@ -30,7 +30,7 @@ import logging
 from dataclasses import dataclass
 from typing import Protocol
 
-from agent_calls import call_agent, get_client
+from agent_calls import call_agent, get_client, low_effort
 from agents import TEACHER, VERIFIER_SYSTEM_PROMPT
 from domain.learner import PRESUMED_KNOWN, InvalidProfileError, LearnerProfile
 
@@ -293,6 +293,7 @@ def verify_answer(topic: str, answer: str, api_key: str | None = None) -> tuple[
         model=VERIFIER_MODEL,
         max_tokens=VERIFIER_MAX_TOKENS,
         system=VERIFIER_SYSTEM_PROMPT,
+        **low_effort(VERIFIER_MODEL),
         messages=[{"role": "user", "content": f"נושא: {topic}\n\nתשובת המורה:\n{answer}"}],
     )
     verdict = "".join(b.text for b in response.content if b.type == "text").strip()

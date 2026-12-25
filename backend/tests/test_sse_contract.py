@@ -116,6 +116,6 @@ def test_done_carries_the_lessons_running_cost(client, fake_anthropic):
     first = parse_stream(client.post("/api/message/stream", json={"session_id": session.id, "text": "שלום"}))[-1]
     second = parse_stream(client.post("/api/message/stream", json={"session_id": session.id, "text": "ועוד"}))[-1]
     for done in (first, second):
-        assert set(done["usage"]) == {"input_tokens", "output_tokens", "calls", "cost_usd", "estimate"}
+        assert set(done["usage"]) == {"input_tokens", "output_tokens", "calls", "cost_usd", "estimate", "breakdown"}
     assert second["usage"]["calls"] > first["usage"]["calls"]  # cumulative, not per turn
     assert second["usage"]["input_tokens"] > first["usage"]["input_tokens"] > 0

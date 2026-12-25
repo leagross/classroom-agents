@@ -45,6 +45,7 @@ from domain.teacher_mode import TeacherMode
 from session_state import (
     JESTER_EVERY_MAX,
     JESTER_EVERY_MIN,
+    PEER_WINDOW,
     ChatMessage,
     Session,
     remember,
@@ -128,9 +129,9 @@ def _mark_syllabus_lesson_completed(session: Session):
 def _classroom_reacts(session: Session, api_key: str | None):
     """The pool agent whose turn it is responds, and the jester occasionally
     drops in — the classroom's reaction to whatever just happened."""
-    yield from _stream_agent(session, _next_pool_agent(session), session.transcript_text(), api_key)
+    yield from _stream_agent(session, _next_pool_agent(session), session.transcript_text(PEER_WINDOW), api_key)
     if session.round_count >= session.next_jester_round:
-        yield from _stream_agent(session, JESTER, session.transcript_text(), api_key)
+        yield from _stream_agent(session, JESTER, session.transcript_text(PEER_WINDOW), api_key)
         session.next_jester_round = session.round_count + random.randint(JESTER_EVERY_MIN, JESTER_EVERY_MAX)
 
 
@@ -258,7 +259,7 @@ def autonomous_beat_events(session: Session, api_key: str | None = None):
 
     elif lesson.mode is TeacherMode.DEMONSTRATING:
         activity = lesson.current_activity or {}
-        transcript = session.transcript_text() + (
+        transcript = session.transcript_text(PEER_WINDOW) + (
             f"\n\n[פעילות נוכחית במערך השיעור: {activity.get('title', '')} — {activity.get('summary', '')}]"
         )
         yield from _stream_agent(session, _next_pool_agent(session), transcript, api_key)

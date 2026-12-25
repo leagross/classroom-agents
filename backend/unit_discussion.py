@@ -13,7 +13,7 @@ leaves the discussion as it was.
 import json
 import random
 
-from agent_calls import MODEL, call_agent, get_client
+from agent_calls import MODEL, call_agent, get_client, low_effort
 from agents import DISCUSSION_GATE_SYSTEM_PROMPT, DISCUSSION_OPENER_INSTRUCTION, POOL, TEACHER
 from domain.teacher_actions import VERIFIER_MODEL, generate_verified, teaching_contract_for
 from json_utils import extract_json
@@ -39,21 +39,22 @@ def study_text(content: dict) -> str:
     return "\n\n".join(r["text"] for r in content["readings"].values() if r.get("text"))[:STUDY_EXCERPT_CHARS]
 
 
-def _instruction(topic: str, unit, content: dict, learner) -> str:
+def _context(topic: str, unit, content: dict, learner) -> str:
+    """What every reply in this discussion shares; cached between messages."""
     return (
         f"נושא הדיון: {topic}\nמטרת היחידה: {unit.goal}\n"
         "ענה רק בהקשר לנושא הדיון ולחומר היחידה. אל תיכנס לנושאים אחרים. "
         "זה דיון, לא הרצאה: 2-4 משפטים, ובהם נקודה אחת ברורה.\n"
         f"חומר היחידה (תמצית):\n{study_text(content) or '(אין טקסט כתוב; הסתמך על מטרת היחידה)'}\n\n"
-        + teaching_contract_for(learner) + "\n"
+        + teaching_contract_for(learner)
     )
 
 
 def _verified_teacher_reply(transcript, topic, unit, content, learner, extra, api_key) -> str:
-    instruction = _instruction(topic, unit, content, learner) + extra
+    context = _context(topic, unit, content, learner)
 
     def generate(note: str) -> str:
-        return call_agent(TEACHER, transcript, extra_instruction=instruction + note, api_key=api_key)
+        return call_agent(TEACHER, transcript, extra_instruction=extra + note, api_key=api_key, context=context)
 
     return generate_verified(generate, topic, api_key).text
 
@@ -63,6 +64,7 @@ def _on_topic(topic: str, unit, text: str, api_key) -> bool:
     for _ in range(2):
         response = get_client(api_key).messages.create(
             model=VERIFIER_MODEL, max_tokens=100, system=DISCUSSION_GATE_SYSTEM_PROMPT,
+            **low_effort(VERIFIER_MODEL),
             messages=[{"role": "user", "content": request}])
         raw = "".join(b.text for b in response.content if b.type == "text").strip()
         try:

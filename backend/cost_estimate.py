@@ -36,7 +36,8 @@ STUDY_OUT = (2200, 4500)              # reading (capped at 3000) + quiz + verifi
 
 def _usage(inp: int, out: int, calls: int) -> Usage:
     u = Usage()
-    u.by_model[MODEL] = {"input": int(inp), "output": int(out), "calls": calls}
+    u.by_model[MODEL] = {"input": int(inp), "output": int(out), "calls": calls,
+                         "cache_read": 0, "cache_write": 0}
     return u
 
 

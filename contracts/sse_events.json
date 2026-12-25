@@ -29,7 +29,7 @@
       }
     },
     "done": {
-      "doc": "The turn is over. Tells autoplay whether to keep going. `usage` is what the lesson has cost so far: {input_tokens, output_tokens, calls, cost_usd (null when a model has no known price), estimate: true}.",
+      "doc": "The turn is over. Tells autoplay whether to keep going. `usage` is what the lesson has cost so far: {input_tokens, output_tokens, calls, cost_usd (null when a model has no known price), estimate: true, breakdown: [{kind, calls, input_tokens, output_tokens, cache_read_tokens, cost_usd}]}.",
       "required": {
         "continue": "boolean",
         "awaiting_user": "boolean",
