@@ -46,6 +46,7 @@ class TrackRecord:
         self.content: dict = {}  # unit_id -> written material and quiz (answers stay server-side)
         self.last_edit: dict | None = None  # what the latest edit changed, for the screen
         self.catalog_id: str | None = None  # set while this course is shared in the catalog
+        self.unshared = False  # the owner took it out of the catalog; don't put it back by itself
         self.from_catalog = False  # a copy of a shared course; not shared again
         self.usage = Usage()  # what building and running this track has cost the student's key
 
@@ -67,6 +68,7 @@ class TrackRecord:
             "progress": progress(self),
             "catalog_id": self.catalog_id,
             "from_catalog": self.from_catalog,
+            "unshared": self.unshared,
             "usage": self.usage.summary(),
         }
 
@@ -88,6 +90,7 @@ class TrackRecord:
         record.last_edit = d.get("last_edit")
         record.catalog_id = d.get("catalog_id")
         record.from_catalog = bool(d.get("from_catalog"))
+        record.unshared = bool(d.get("unshared"))
         record.content = d.get("content") or {}
         record.usage = Usage.from_dict(d.get("usage_raw"))
         return record
@@ -289,6 +292,7 @@ def edit(record: TrackRecord, instruction: str, profile, api_key=None, reviewers
         raise InvalidStateTransitionError(f"SyllabusFlow: the track can't be edited in {flow.state}")
     result = edit_track(_context(record, profile, api_key), flow.track, instruction, reviewers)
     flow.apply_track_edit(result.track, instruction)
+    record.from_catalog = False  # changed, so it is a course of its own now
     for unit_id in result.touched_ids:
         record.content.pop(unit_id, None)  # written for a unit that no longer reads the same
     project_reset = False

@@ -194,6 +194,13 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
           )}
         </>
       ) : (
+        <>
+        {!record.uploads?.length && !record.from_catalog && (
+          <p className="trk-note">
+            קורס מאושר משותף בקטלוג, וכל מי שנכנס לאתר יוכל ללמוד אותו, כולל הקריאות שייכתבו לפי המטרה שלך.
+            אפשר להסיר אותו בעמוד הקורס.
+          </p>
+        )}
         <div className="plan-actions">
           <button className="btn btn-primary" onClick={onApprove} disabled={busy}>
             {busy ? "שומר..." : "אשר מסלול"}
@@ -201,6 +208,7 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
           <button className="btn btn-ghost" onClick={() => setChanging(true)} disabled={busy}>רוצה לשנות</button>
           <button className="btn btn-ghost" onClick={onCancel} disabled={busy}>ביטול</button>
         </div>
+        </>
       )}
     </div>
   );

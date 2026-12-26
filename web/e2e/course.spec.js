@@ -63,12 +63,16 @@ test("a course from goal to a finished unit and an accepted project stage", asyn
   await page.goto("/courses");
   await expect(page.locator(".cp-card").first()).toContainText("1 מתוך 1");
 
-  // Share the course, then take it from the catalog without building it again.
-  await page.goto(courseUrl);
-  await page.getByRole("button", { name: "שתף את הקורס בקטלוג" }).click();
-  await page.getByRole("button", { name: "שתף", exact: true }).click();
-  await expect(page.getByRole("button", { name: "הסרה מהקטלוג" })).toBeVisible();
-  await page.goto("/courses/catalog");
+  // Approving shared it. Asking for the same goal again offers the ready course.
+  await page.goto("/courses/new");
+  await page.getByPlaceholder(/מפתח AI/).fill("AI");
+  await page.getByRole("button", { name: "5 שעות" }).click();
+  await page.locator(".intake-chip", { hasText: "שימושי" }).click();
+  await page.locator(".intake-chip", { hasText: "מתחיל" }).click();
+  const title = (await (await page.request.get("/api/catalog")).json()).courses[0].title;
+  await page.getByPlaceholder(/מפתח AI/).fill(title);
+  await page.getByRole("button", { name: "בנה מסלול" }).click();
+  await expect(page.getByRole("button", { name: "לבנות קורס חדש בכל זאת" })).toBeVisible();
   await page.getByRole("button", { name: "ללמוד את הקורס הזה" }).first().click();
   await expect(page.getByText("הקורס הזה נלקח מהקטלוג.")).toBeVisible(); // the copy, not the shared one
   expect(page.url()).not.toBe(courseUrl);

@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 import billing
+import catalog
 import cost_estimate
 import track_service
 from lesson_plan import LessonPlanGenerationError
@@ -102,7 +103,9 @@ def get_track(track_id: str, request: Request):
 def approve_track(track_id: str, request: Request):
     record = _track_or_404(track_id, request)
     try:
-        return track_service.approve(record).to_dict()
+        track_service.approve(record)
+        catalog.auto_share(record)
+        return record.to_dict()
     except InvalidStateTransitionError as e:
         raise HTTPException(status_code=409, detail=str(e))
 
@@ -241,7 +244,12 @@ def get_track_unit(track_id: str, unit_id: str, request: Request):
 def generate_track_unit(track_id: str, unit_id: str, request: Request,
                         x_anthropic_key: str | None = ApiKey):
     """Write the unit's readings, quiz and project brief (once)."""
-    return _unit_call(track_id, unit_id, request, lambda r: track_service.generate_unit(r, unit_id, x_anthropic_key))
+    def write(record):
+        unit = track_service.generate_unit(record, unit_id, x_anthropic_key)
+        catalog.auto_share(record, refresh_only=True)
+        return unit
+
+    return _unit_call(track_id, unit_id, request, write)
 
 
 @router.post("/api/track/{track_id}/unit/{unit_id}/quiz")

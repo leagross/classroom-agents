@@ -5,10 +5,12 @@ Only what is the same for every student is copied into it: the structure and
 the written material (readings, quizzes, project briefs). Discussions, quiz
 attempts, the final project, the goal the student typed and their account never
 go in, and a course that uses uploaded files can't be published at all.
-Publishing is always the owner's own act.
+An approved course is shared by itself (the approval screen says so); the
+owner can take it out again, and it then stays out.
 """
 
 import copy
+import logging
 import uuid
 
 import db
@@ -16,6 +18,8 @@ from domain.phases.syllabus import SyllabusFlow, SyllabusState
 from domain.state_machine import InvalidStateTransitionError
 from track_builder import track_from_dict, track_to_dict
 from track_service import TrackRecord, _store
+
+log = logging.getLogger("catalog")
 
 SHARED_CONTENT = ("readings", "quiz", "quiz_grounded", "briefs")
 ENTRIES: dict[str, dict] = {}  # in memory, with the DB as the copy that survives restarts
@@ -54,8 +58,23 @@ def publish(record: TrackRecord) -> str:
     ENTRIES[entry_id] = entry
     db.save_catalog_entry(entry_id, entry)
     record.catalog_id = entry_id
+    record.unshared = False
     _store(record)
     return entry_id
+
+
+def auto_share(record: TrackRecord, *, refresh_only: bool = False) -> None:
+    """Share an approved course, or refresh its entry with newly written units.
+    Courses that may not or should not be shared are left alone, and a failure
+    here never fails what the student was doing."""
+    if record.unshared or record.uploads or record.from_catalog:
+        return
+    if refresh_only and not record.catalog_id:
+        return  # approved before sharing was automatic: nothing is shared behind their back
+    try:
+        publish(record)
+    except Exception:  # noqa: BLE001
+        log.exception("[catalog] could not share an approved course")
 
 
 def unpublish(record: TrackRecord) -> None:
@@ -64,6 +83,7 @@ def unpublish(record: TrackRecord) -> None:
         ENTRIES.pop(record.catalog_id, None)
         db.delete_catalog_entry(record.catalog_id)
         record.catalog_id = None
+        record.unshared = True
         _store(record)
 
 

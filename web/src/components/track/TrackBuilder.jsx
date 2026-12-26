@@ -1,11 +1,12 @@
 import CostEstimate from "./CostEstimate";
-import CatalogSuggestions from "./CatalogSuggestions";
+import CatalogCards from "./CatalogCards";
 import { useState } from "react";
-import { analyzeGoal, draftTrack } from "../../lib/api/track";
+import { analyzeGoal, draftTrack, listCatalog } from "../../lib/api/track";
 import { getYoutubeKey } from "../../lib/api/youtubeKey";
 import { searchSources } from "../../lib/youtube";
 import { searchReadings } from "../../lib/readings";
 import { readTextFiles } from "../../lib/uploads";
+import { searchCatalog } from "../../lib/catalog";
 import usePreviewFlow from "../../hooks/usePreviewFlow";
 import { EMPTY_INTAKE, TRACK_TIME_OPTIONS, isIntakeComplete, missingHint, toProfile } from "../../lib/intake";
 import IntakeFields from "../IntakeFields";
@@ -23,6 +24,11 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
   const [notice, setNotice] = useState("");
   const [files, setFiles] = useState([]); // [{title, text}] — the student's own material
   const [fileProblems, setFileProblems] = useState([]);
+
+  // Ready courses found for this goal, shown before anything is built.
+  const [ready, setReady] = useState(null); // { goal, courses }
+  const [checking, setChecking] = useState(false);
+  const matches = ready?.goal === goal.trim() ? ready.courses : [];
 
   async function addFiles(fileList) {
     const { files: read, problems } = await readTextFiles(fileList, files.length);
@@ -57,9 +63,24 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
 
   const { loading, error, run } = usePreviewFlow(buildTrack);
 
+  // First look in the catalog: taking a ready course costs nothing.
+  async function check() {
+    if (!isIntakeComplete(goal, intake)) return;
+    setChecking(true);
+    let found = [];
+    try {
+      found = searchCatalog((await listCatalog()).courses, goal).slice(0, 3);
+    } catch {
+      // The check only saves money; if it fails, building still works.
+    }
+    setChecking(false);
+    if (found.length) setReady({ goal: goal.trim(), courses: found });
+    else await build();
+  }
+
   async function build() {
     if (!hasApiKey) { onOpenSettings(); return; }
-    if (!isIntakeComplete(goal, intake)) return;
+    setReady(null);
     const record = await run(goal.trim());
     if (record) onDrafted(record);
   }
@@ -76,8 +97,6 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
         value={goal}
         onChange={(e) => setGoal(e.target.value)}
       />
-
-      <CatalogSuggestions goal={goal} />
 
       <IntakeFields
         topic={goal}
@@ -111,13 +130,21 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
       {loading && <p className="intake-hint">זה יכול לקחת כמה דקות.</p>}
       {!isIntakeComplete(goal, intake) && <p className="intake-hint">{missingHint(goal, intake)}</p>}
 
-      <button
-        className="btn btn-primary"
-        disabled={!hasApiKey || loading || !isIntakeComplete(goal, intake)}
-        onClick={build}
-      >
-        {loading ? progress || "בונה..." : "בנה מסלול"}
-      </button>
+      {matches.length > 0 ? (
+        <section aria-label="קורסים מוכנים">
+          <p role="status"><b>כבר יש קורס מוכן שאולי מתאים לך.</b> אפשר ללמוד אותו בלי לשלם על בנייה, או לבנות חדש.</p>
+          <CatalogCards courses={matches} />
+          <button className="btn btn-ghost" disabled={loading} onClick={build}>לבנות קורס חדש בכל זאת</button>
+        </section>
+      ) : (
+        <button
+          className="btn btn-primary"
+          disabled={!hasApiKey || loading || checking || !isIntakeComplete(goal, intake)}
+          onClick={check}
+        >
+          {loading ? progress || "בונה..." : checking ? "בודק בקטלוג..." : "בנה מסלול"}
+        </button>
+      )}
     </div>
   );
 }

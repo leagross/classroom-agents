@@ -23,7 +23,7 @@ def test_publish_then_take_copies_material_and_nothing_personal(client, fake_ant
     unit = client.post(f"/api/track/{tid}/unit/{unit_id}/content", headers=H).json()
     client.post(f"/api/track/{tid}/unit/{unit_id}/quiz", json={"answers": [0] * len(unit["quiz"])})
 
-    entry_id = client.post(f"/api/track/{tid}/publish").json()["catalog_id"]
+    entry_id = client.get(f"/api/track/{tid}").json()["catalog_id"]  # approving shared it
     assert entry_id and entry_id != tid  # the track id opens the track, so it is never shown
     listed = client.get("/api/catalog").json()["courses"]
     assert listed[0]["written_units"] == 1
@@ -47,6 +47,17 @@ def test_publish_then_take_copies_material_and_nothing_personal(client, fake_ant
     assert other.get(f"/api/track/{new_id}").status_code == 200  # the copy stays
 
 
+def test_a_removed_course_stays_removed_until_shared_again(client, fake_anthropic):
+    tid = approved_track(client, fake_anthropic)
+    client.post(f"/api/track/{tid}/unpublish")
+    fake_anthropic(Script().rules())
+    unit_id = client.get(f"/api/track/{tid}").json()["track"]["courses"][0]["units"][0]["id"]
+    client.post(f"/api/track/{tid}/unit/{unit_id}/content", headers=H)
+    client.post(f"/api/track/{tid}/approve")
+    assert client.get("/api/catalog").json()["courses"] == []
+    assert client.post(f"/api/track/{tid}/publish").json()["unshared"] is False
+
+
 def test_publishing_again_updates_the_same_entry(client, fake_anthropic):
     tid = approved_track(client, fake_anthropic)
     first = client.post(f"/api/track/{tid}/publish").json()["catalog_id"]
@@ -57,6 +68,13 @@ def test_publishing_again_updates_the_same_entry(client, fake_anthropic):
 def test_a_course_with_uploaded_material_cannot_be_shared(client, fake_anthropic):
     tid = approved_track(client, fake_anthropic)
     import track_service
+    client.post(f"/api/track/{tid}/unpublish")
     track_service.TRACKS[tid].uploads = [{"id": "u", "title": "הסיכום שלי", "text": "פרטי"}]
     r = client.post(f"/api/track/{tid}/publish")
     assert r.status_code == 409 and client.get("/api/catalog").json()["courses"] == []
+
+
+def test_an_approved_course_with_uploads_is_not_shared_by_itself(client, fake_anthropic):
+    tid = approved_track(client, fake_anthropic, uploads=[{"title": "שלי", "text": "חומר פרטי שלי"}])
+    assert client.get(f"/api/track/{tid}").json()["catalog_id"] is None
+    assert client.get("/api/catalog").json()["courses"] == []
