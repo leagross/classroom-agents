@@ -1,4 +1,5 @@
 import { Link, Navigate, useParams } from "react-router-dom";
+import ShareCourse from "../../components/track/ShareCourse";
 import UsageNote from "../../components/UsageNote";
 import Progress from "../../components/Progress";
 import usePageTitle from "../../hooks/usePageTitle";
@@ -9,7 +10,7 @@ import { formatMinutes } from "../../lib/trackView";
 
 export default function CourseHome() {
   const { id } = useParams();
-  const { record, error } = useTrackRecord(id);
+  const { record, error, reload } = useTrackRecord(id);
   usePageTitle(record?.track?.title);
   if (error) return <CoursesLayout><p role="alert" className="setup-error">{error}</p></CoursesLayout>;
   if (!record) return <CoursesLayout><p className="cp-muted">טוען...</p></CoursesLayout>;
@@ -59,6 +60,7 @@ export default function CourseHome() {
           <p className="cp-muted">הפרויקט עוד לא אושר. <Link to={`/courses/${id}/plan`}>לתכנון ולאישור הפרויקט</Link></p>
         )}
       </section>
+      <ShareCourse record={record} onChange={reload} />
       <Link to={`/courses/${id}/plan`} className="cp-muted">צפייה בתכנון / שינוי נושאים</Link>
     </CoursesLayout>
   );

@@ -63,6 +63,18 @@ test("a course from goal to a finished unit and an accepted project stage", asyn
   await page.goto("/courses");
   await expect(page.locator(".cp-card").first()).toContainText("1 מתוך 1");
 
+  // Share the course, then take it from the catalog without building it again.
+  await page.goto(courseUrl);
+  await page.getByRole("button", { name: "שתף את הקורס בקטלוג" }).click();
+  await page.getByRole("button", { name: "שתף", exact: true }).click();
+  await expect(page.getByRole("button", { name: "הסרה מהקטלוג" })).toBeVisible();
+  await page.goto("/courses/catalog");
+  await page.getByRole("button", { name: "ללמוד את הקורס הזה" }).first().click();
+  await expect(page.getByText("הקורס הזה נלקח מהקטלוג.")).toBeVisible(); // the copy, not the shared one
+  expect(page.url()).not.toBe(courseUrl);
+  await page.getByText(/התחל: /).click();
+  await expect(page.getByRole("button", { name: "פתח את הדיון" })).toBeVisible(); // their own discussion
+
   // The project: submit the first stage and have it accepted.
   await page.goto(courseUrl + "/project");
   await page.locator(".pw-submit textarea").fill('print("hi")');

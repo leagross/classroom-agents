@@ -3,7 +3,7 @@ export function formatUsage(usage) {
   if (!usage || !usage.calls) return "";
   const tokens = usage.input_tokens + usage.output_tokens;
   const k = tokens >= 1000 ? `${(tokens / 1000).toFixed(tokens >= 10000 ? 0 : 1)}K` : String(tokens);
-  const cost = usage.cost_usd == null ? "" : ` · כ-$${usage.cost_usd < 0.01 ? "<0.01" : usage.cost_usd.toFixed(2)}`;
+  const cost = usage.cost_usd == null ? "" : usage.cost_usd < 0.01 ? " · פחות מ-$0.01" : ` · כ-$${usage.cost_usd.toFixed(2)}`;
   return `${k} טוקנים${cost} (הערכה)`;
 }
 

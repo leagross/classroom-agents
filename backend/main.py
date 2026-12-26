@@ -16,6 +16,7 @@ import observability
 import slack_bot
 from agent_calls import MissingApiKeyError
 from routers.after_lesson import router as after_lesson_router
+from routers.catalog import router as catalog_router
 from routers.chat import router as chat_router
 from routers.sessions import router as sessions_router
 from routers.syllabi import router as syllabi_router
@@ -53,7 +54,7 @@ def _invalid_api_key_handler(request: Request, exc: anthropic.AuthenticationErro
     return JSONResponse(status_code=401, content={"detail": API_KEY_INVALID_DETAIL})
 
 
-for router in (sessions_router, chat_router, after_lesson_router, syllabi_router, tracks_router, slack_bot.router):
+for router in (sessions_router, chat_router, after_lesson_router, catalog_router, syllabi_router, tracks_router, slack_bot.router):
     app.include_router(router)
 app.include_router(auth.router)
 app.include_router(billing.router)

@@ -18,6 +18,7 @@ export default function CoursesHome() {
   return (
     <CoursesLayout>
       <h1>הקורסים שלי</h1>
+      <p><Link to="/courses/catalog">📚 קטלוג קורסים מוכנים</Link></p>
       {error && <p role="alert" className="setup-error">{error}</p>}
       {tracks === null && !error && <p className="cp-muted">טוען...</p>}
       {tracks && tracks.length === 0 && <p className="cp-muted">עוד אין לך מסלולים. אפשר להתחיל מסלול חדש.</p>}

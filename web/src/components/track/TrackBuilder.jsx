@@ -1,4 +1,5 @@
 import CostEstimate from "./CostEstimate";
+import CatalogSuggestions from "./CatalogSuggestions";
 import { useState } from "react";
 import { analyzeGoal, draftTrack } from "../../lib/api/track";
 import { getYoutubeKey } from "../../lib/api/youtubeKey";
@@ -75,6 +76,8 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
         value={goal}
         onChange={(e) => setGoal(e.target.value)}
       />
+
+      <CatalogSuggestions goal={goal} />
 
       <IntakeFields
         topic={goal}

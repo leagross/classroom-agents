@@ -1,0 +1,62 @@
+"""A course published once is taken by others without paying again, and nothing
+personal goes with it."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+import catalog
+import main
+from tests.test_unit_content import H, Script, approved_track, client  # noqa: F401
+
+
+@pytest.fixture(autouse=True)
+def empty_catalog():
+    catalog.ENTRIES.clear()
+
+
+def test_publish_then_take_copies_material_and_nothing_personal(client, fake_anthropic):
+    tid = approved_track(client, fake_anthropic)
+    fake_anthropic(Script().rules())
+    unit_id = client.get(f"/api/track/{tid}").json()["track"]["courses"][0]["units"][0]["id"]
+    unit = client.post(f"/api/track/{tid}/unit/{unit_id}/content", headers=H).json()
+    client.post(f"/api/track/{tid}/unit/{unit_id}/quiz", json={"answers": [0] * len(unit["quiz"])})
+
+    entry_id = client.post(f"/api/track/{tid}/publish").json()["catalog_id"]
+    assert entry_id and entry_id != tid  # the track id opens the track, so it is never shown
+    listed = client.get("/api/catalog").json()["courses"]
+    assert listed[0]["written_units"] == 1
+    shared = json.dumps(catalog.ENTRIES[entry_id], ensure_ascii=False)
+    assert "ללמוד" not in shared and "attempts" not in shared  # the typed goal and the scores stay
+
+    fake_anthropic([(lambda s, p: True, lambda p: pytest.fail("taking a course must not call the model"))])
+    other = TestClient(main.app)
+    new_id = other.post(f"/api/catalog/{entry_id}/take").json()["track_id"]
+    copy = other.get(f"/api/track/{new_id}").json()
+    assert new_id != tid and copy["approved"] and copy["usage"]["calls"] == 0
+    assert copy["progress"]["units"][unit_id] == {
+        "opened": False, "quiz_best": None, "quiz_passed": False, "discussed": False, "done": False}
+    mine = other.get(f"/api/track/{new_id}/unit/{unit_id}").json()
+    assert mine["generated"] and mine["quiz"] == unit["quiz"] and mine["attempts"] == []
+    assert other.post(f"/api/track/{new_id}/publish").status_code == 409  # no duplicates in the catalog
+
+    assert client.post(f"/api/track/{tid}/unpublish").json()["catalog_id"] is None
+    assert client.get("/api/catalog").json()["courses"] == []
+    assert other.post(f"/api/catalog/{entry_id}/take").status_code == 404
+    assert other.get(f"/api/track/{new_id}").status_code == 200  # the copy stays
+
+
+def test_publishing_again_updates_the_same_entry(client, fake_anthropic):
+    tid = approved_track(client, fake_anthropic)
+    first = client.post(f"/api/track/{tid}/publish").json()["catalog_id"]
+    assert client.post(f"/api/track/{tid}/publish").json()["catalog_id"] == first
+    assert len(client.get("/api/catalog").json()["courses"]) == 1
+
+
+def test_a_course_with_uploaded_material_cannot_be_shared(client, fake_anthropic):
+    tid = approved_track(client, fake_anthropic)
+    import track_service
+    track_service.TRACKS[tid].uploads = [{"id": "u", "title": "הסיכום שלי", "text": "פרטי"}]
+    r = client.post(f"/api/track/{tid}/publish")
+    assert r.status_code == 409 and client.get("/api/catalog").json()["courses"] == []

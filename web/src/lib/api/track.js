@@ -84,3 +84,13 @@ export const estimateTrackCost = (minutes, uploads = 0) =>
 export const openUnitClassroom = (id, unitId) =>
   call(`/api/track/${id}/unit/${unitId}/classroom`, { method: "POST", headers: authHeaders() },
     "לא הצלחתי לפתוח את הכיתה"); // { session_id }
+
+// The shared catalog: courses other students built and chose to share.
+export const listCatalog = () => call("/api/catalog", {}, "טעינת הקטלוג נכשלה"); // { courses }
+
+export const takeCourse = (entryId) =>
+  call(`/api/catalog/${entryId}/take`, { method: "POST" }, "לא הצלחתי להוסיף את הקורס"); // { track_id }
+
+export const publishTrack = (id) => call(`/api/track/${id}/publish`, { method: "POST" }, "השיתוף נכשל");
+
+export const unpublishTrack = (id) => call(`/api/track/${id}/unpublish`, { method: "POST" }, "ההסרה נכשלה");

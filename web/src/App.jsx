@@ -3,6 +3,7 @@ import Landing from "./pages/Landing";
 import Pricing from "./pages/Pricing";
 import Classroom from "./pages/Classroom";
 import CoursesHome from "./pages/courses/CoursesHome";
+import CatalogPage from "./pages/courses/CatalogPage";
 import NewTrack from "./pages/courses/NewTrack";
 import TrackPlan from "./pages/courses/TrackPlan";
 import CourseHome from "./pages/courses/CourseHome";
@@ -18,6 +19,7 @@ export default function App() {
         <Route path="/app" element={<Classroom />} />
         <Route path="/courses" element={<CoursesHome />} />
         <Route path="/courses/new" element={<NewTrack />} />
+        <Route path="/courses/catalog" element={<CatalogPage />} />
         <Route path="/courses/:id" element={<CourseHome />} />
         <Route path="/courses/:id/plan" element={<TrackPlan />} />
         <Route path="/courses/:id/unit/:unitId" element={<UnitPage />} />

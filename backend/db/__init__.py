@@ -8,6 +8,7 @@ with in-memory state only (see connection.py).
 
 from db import connection  # noqa: F401  (tests swap connection._engine)
 from db.accounts import get_subscription, upsert_subscription, upsert_user  # noqa: F401
+from db.catalog import delete_catalog_entry, list_catalog_entries, load_catalog_entry, save_catalog_entry  # noqa: F401
 from db.connection import init_db, is_enabled  # noqa: F401
 from db.lessons import (  # noqa: F401
     count_lessons_this_month,

@@ -45,6 +45,8 @@ class TrackRecord:
         self.work: ProjectWork | None = None  # the student doing the project
         self.content: dict = {}  # unit_id -> written material and quiz (answers stay server-side)
         self.last_edit: dict | None = None  # what the latest edit changed, for the screen
+        self.catalog_id: str | None = None  # set while this course is shared in the catalog
+        self.from_catalog = False  # a copy of a shared course; not shared again
         self.usage = Usage()  # what building and running this track has cost the student's key
 
     def upload_refs(self) -> list:
@@ -63,6 +65,8 @@ class TrackRecord:
             "work": self.work.to_dict() if self.work else None,
             "last_edit": self.last_edit,
             "progress": progress(self),
+            "catalog_id": self.catalog_id,
+            "from_catalog": self.from_catalog,
             "usage": self.usage.summary(),
         }
 
@@ -82,6 +86,8 @@ class TrackRecord:
         record = cls(d["id"], user_email, flow, d.get("profile"), d.get("uploads"))
         record.work = ProjectWork.from_dict(d["work"]) if d.get("work") else None
         record.last_edit = d.get("last_edit")
+        record.catalog_id = d.get("catalog_id")
+        record.from_catalog = bool(d.get("from_catalog"))
         record.content = d.get("content") or {}
         record.usage = Usage.from_dict(d.get("usage_raw"))
         return record
@@ -121,7 +127,9 @@ def progress(record: TrackRecord) -> dict:
             talked = bool(c and c.get("discussion") and c["discussion"]["student_messages"] > 0)
             passed = best is not None and best >= PASS_RATIO
             is_done = bool(c) and passed and talked
-            units[unit.id] = {"opened": bool(c), "quiz_best": best, "quiz_passed": passed,
+            # Material that came ready from the catalog is not "opened" until used.
+            used = bool(c) and (not c.get("prepared") or bool(c["attempts"] or c.get("discussion") or c.get("classroom")))
+            units[unit.id] = {"opened": used, "quiz_best": best, "quiz_passed": passed,
                               "discussed": talked, "done": is_done}
             done += is_done
             if not is_done and next_unit is None:

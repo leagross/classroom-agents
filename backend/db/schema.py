@@ -2,6 +2,13 @@
 
 STATEMENTS = [
     """
+    CREATE TABLE IF NOT EXISTS course_catalog (
+        id TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+    """,
+    """
     CREATE TABLE IF NOT EXISTS lessons (
         id TEXT PRIMARY KEY,
         topic TEXT NOT NULL,
