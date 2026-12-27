@@ -10,3 +10,11 @@
 .al-feedback { border-inline-start: 4px solid #b45309; padding: 4px 12px; }
 .al-feedback.ok { border-color: #15803d; }
 .al-note, .al-warn { font-size: 13px; color: var(--muted); }
+.code-output {
+  width: 100%; margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+  background: #0f172a; color: #e2e8f0; white-space: pre-wrap; word-break: break-word;
+  max-height: 240px; overflow-y: auto;
+}
+.code-output.error { border-inline-start: 4px solid #dc2626; }
+.code-output .co-warn { color: #fbbf24; }
+.code-output .co-error { color: #f87171; }

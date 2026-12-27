@@ -178,6 +178,7 @@ def end_questions(session, api_key=None):
     exercise = _ask_json(
         EXERCISE_BUILDER_SYSTEM_PROMPT, _lesson_brief(session),
         lambda v: _texts("title", "instructions")(v) and v["track"] in ("code", "theory")
+        and (v.get("language") is None or isinstance(v.get("language"), str))
         and _strings(v["criteria"]) and v["criteria"],
         api_key)
     if pending:  # left without saying it was clear: keep it, marked as open
@@ -188,7 +189,9 @@ def end_questions(session, api_key=None):
     flow.advance_phase()
     flow.current.choose_track(PracticeTrack(exercise["track"]))
     flow.current.transition_to(PracticeState.ATTEMPTING)
-    data["exercise"] = {k: exercise[k] for k in ("track", "title", "instructions", "criteria")}
+    # "language" is informational only (which language the exercise is in, so
+    # the client can offer to run it) — it never changes how the AI check works.
+    data["exercise"] = {k: exercise.get(k) for k in ("track", "title", "instructions", "criteria", "language")}
     data["attempts"] = []
     _keep(data, flow)
 

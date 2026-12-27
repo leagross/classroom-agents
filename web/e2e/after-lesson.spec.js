@@ -22,6 +22,16 @@ test("after the lesson: a question, practice, homework and a summary", async ({ 
   await page.getByRole("button", { name: "הבנתי" }).click();
   await page.getByRole("button", { name: /לתרגול/ }).click();
 
+  // A JavaScript exercise can be run right here, in a sandboxed Worker.
+  await page.getByRole("textbox", { name: "הפתרון שלך" }).fill("console.log('result:', 1 + 1);");
+  await expect(page.getByText("אפשר להריץ את הקוד אצלך בדפדפן")).toBeVisible();
+  await page.getByRole("button", { name: "הרץ בדפדפן" }).click();
+  await expect(page.locator(".code-output")).toContainText("result: 2");
+  // Editing the text after a run clears the stale output.
+  await page.getByRole("textbox", { name: "הפתרון שלך" }).fill("throw new Error('boom');");
+  await page.getByRole("button", { name: "הרץ בדפדפן" }).click();
+  await expect(page.locator(".code-output.error")).toContainText("boom");
+
   await page.getByRole("textbox", { name: "הפתרון שלך" }).fill("return 1");
   await page.getByRole("button", { name: "הגש לבדיקה" }).click();
   await page.getByRole("button", { name: "למשוב ולשיעורי הבית" }).click();

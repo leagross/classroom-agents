@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { afterStep, getAfter } from "../lib/api/afterLesson";
+import { canRun, runJavaScript } from "../lib/codeRunner";
 import SimpleText from "./SimpleText";
 import UsageNote from "./UsageNote";
 import "./AfterLesson.css";
@@ -11,17 +12,57 @@ const STAGES = [
   ["summary", "סיכום"],
 ];
 
-/** A text box with its button; the text stays if the request fails. */
-function Entry({ label, button, rows = 4, busy, onSend }) {
+/** What a run produced. Always LTR: code output is never Hebrew-directional,
+ *  whichever language the surrounding page is in. */
+function RunOutput({ result }) {
+  return (
+    <pre dir="ltr" className={"code-output" + (result.ok ? "" : " error")} role="status">
+      {result.lines.map((l, i) => <div key={i} className={l.kind !== "log" ? `co-${l.kind}` : undefined}>{l.text}</div>)}
+      {result.ok && result.lines.length === 0 && <div className="cp-muted">(אין פלט — אין console.log בקוד)</div>}
+      {result.error && <div className="co-error">{result.timedOut ? "" : "שגיאה: "}{result.error}</div>}
+      {result.truncated && <div className="cp-muted">(הפלט נחתך)</div>}
+    </pre>
+  );
+}
+
+/** A text box with its button; the text stays if the request fails. When
+ *  `language` is one the browser can run, a "Run" button tries the student's
+ *  own code right here — a sandbox for them, with no effect on the AI check
+ *  that grades the actual submission. */
+function Entry({ label, button, rows = 4, busy, onSend, language }) {
   const [text, setText] = useState("");
+  const [result, setResult] = useState(null);
+  const [running, setRunning] = useState(false);
+  const runnable = canRun(language);
+
   async function send() {
-    if (await onSend(text)) setText("");
+    if (await onSend(text)) { setText(""); setResult(null); }
   }
+
+  async function run() {
+    setRunning(true);
+    setResult(await runJavaScript(text.trim()));
+    setRunning(false);
+  }
+
   return (
     <div className="al-entry">
       <textarea dir="auto" rows={rows} aria-label={label} placeholder={label} value={text}
-        onChange={(e) => setText(e.target.value)} disabled={busy} />
-      <button className="btn btn-primary" onClick={send} disabled={busy || !text.trim()}>{button}</button>
+        onChange={(e) => { setText(e.target.value); setResult(null); }} disabled={busy} />
+      <div className="al-actions">
+        <button className="btn btn-primary" onClick={send} disabled={busy || !text.trim()}>{button}</button>
+        {runnable && (
+          <button type="button" className="btn btn-ghost" onClick={run} disabled={busy || running || !text.trim()}>
+            {running ? "מריץ..." : "▶ הרץ בדפדפן"}
+          </button>
+        )}
+      </div>
+      {runnable && (
+        <p className="cp-muted">
+          ההרצה קורית רק אצלך בדפדפן, בלי גישה לרשת או לקבצים, ולא משפיעה על הבדיקה.
+        </p>
+      )}
+      {result && <RunOutput result={result} />}
     </div>
   );
 }
@@ -62,14 +103,23 @@ function Practice({ state, busy, step }) {
         <SimpleText text={state.exercise.instructions} />
         <p>פתרון טוב כולל:</p>
         <ul>{state.exercise.criteria.map((c, i) => <li key={i}>{c}</li>)}</ul>
-        {state.exercise.track === "code" && <p className="al-note">הקוד לא מורץ כאן. הבדיקה קוראת אותו.</p>}
+        {state.exercise.track === "code" && (
+          <p className="al-note">
+            {canRun(state.exercise.language)
+              ? "אפשר להריץ את הקוד אצלך בדפדפן לפני ההגשה. הבדיקה עצמה עדיין רק קוראת אותו."
+              : "הקוד לא מורץ כאן. הבדיקה קוראת אותו."}
+          </p>
+        )}
       </div>
       {state.attempts.map((a, i) => (
         <p key={i} className={"al-feedback" + (a.verdict === "accepted" ? " ok" : "")}>
           ניסיון {i + 1}: {a.verdict === "accepted" ? "התקבל" : "צריך תיקון"}. {a.feedback}
         </p>
       ))}
-      {!solved && <Entry label="הפתרון שלך" button="הגש לבדיקה" rows={6} busy={busy} onSend={(text) => step("attempt", { text })} />}
+      {!solved && (
+        <Entry label="הפתרון שלך" button="הגש לבדיקה" rows={6} busy={busy} language={state.exercise.language}
+          onSend={(text) => step("attempt", { text })} />
+      )}
       <button className={"btn " + (solved ? "btn-primary" : "btn-ghost")} disabled={busy} onClick={() => step("feedback")}>
         {solved ? "למשוב ולשיעורי הבית" : "להמשיך בלי לפתור"}
       </button>

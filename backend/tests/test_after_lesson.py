@@ -11,7 +11,8 @@ from tests.conftest import is_verifier
 from tests.test_orchestrator_pipeline import PLAN
 
 H = {"X-Anthropic-Key": "sk-ant-test"}
-EXERCISE = {"track": "code", "title": "תרגיל", "instructions": "כתוב פונקציה", "criteria": ["מחזירה ערך"]}
+EXERCISE = {"track": "code", "language": "javascript", "title": "תרגיל", "instructions": "כתוב פונקציה",
+            "criteria": ["מחזירה ערך"]}
 
 
 def script(verdicts=("accepted",), gaps=()):
@@ -73,6 +74,7 @@ def test_the_whole_path_from_questions_to_summary(client, fake_anthropic):
 
     state = post(client, sid, "practice")
     assert state["phase"] == "practice" and state["exercise"]["track"] == "code"
+    assert state["exercise"]["language"] == "javascript"  # lets the client offer to run it
     assert post(client, sid, "attempt", {"text": "x"})["state"] == "attempting"
     assert post(client, sid, "attempt", {"text": "y"})["state"] == "done"
 
@@ -112,3 +114,16 @@ def test_empty_and_oversized_text_is_refused(client, fake_anthropic):
     sid = finished_lesson().id
     post(client, sid, "question", {"text": "  "}, status=422)
     post(client, sid, "question", {"text": "a" * 1001}, status=422)
+
+
+def test_a_theory_exercise_has_no_language_and_a_bad_one_is_rejected(client, fake_anthropic):
+    theory = {"track": "theory", "language": None, "title": "תרגיל", "instructions": "הסבר", "criteria": ["נכון"]}
+    sid = finished_lesson().id
+    fake_anthropic([(is_verifier, "תקין"), (lambda s, p: "בונה תרגיל אחד" in s, json.dumps(theory))])
+    state = post(client, sid, "practice")
+    assert state["exercise"]["track"] == "theory" and state["exercise"]["language"] is None
+
+    bad = {**theory, "language": 5}  # not a string and not null
+    sid = finished_lesson().id
+    fake_anthropic([(is_verifier, "תקין"), (lambda s, p: "בונה תרגיל אחד" in s, json.dumps(bad))])
+    post(client, sid, "practice", status=502)
