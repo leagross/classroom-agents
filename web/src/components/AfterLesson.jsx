@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { afterStep, getAfter } from "../lib/api/afterLesson";
-import { canRun, runJavaScript } from "../lib/codeRunner";
+import { canRun, loadsSlowly, runCode } from "../lib/codeRunner";
 import SimpleText from "./SimpleText";
 import UsageNote from "./UsageNote";
 import "./AfterLesson.css";
@@ -41,7 +41,7 @@ function Entry({ label, button, rows = 4, busy, onSend, language }) {
 
   async function run() {
     setRunning(true);
-    setResult(await runJavaScript(text.trim()));
+    setResult(await runCode(language, text.trim()));
     setRunning(false);
   }
 
@@ -53,7 +53,7 @@ function Entry({ label, button, rows = 4, busy, onSend, language }) {
         <button className="btn btn-primary" onClick={send} disabled={busy || !text.trim()}>{button}</button>
         {runnable && (
           <button type="button" className="btn btn-ghost" onClick={run} disabled={busy || running || !text.trim()}>
-            {running ? "מריץ..." : "▶ הרץ בדפדפן"}
+            {running ? (loadsSlowly(language) ? "טוען את Python (פעם ראשונה לוקח כמה שניות)..." : "מריץ...") : "▶ הרץ בדפדפן"}
           </button>
         )}
       </div>

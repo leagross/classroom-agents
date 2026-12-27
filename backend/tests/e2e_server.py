@@ -31,6 +31,12 @@ from tests.test_track_service import ANALYSIS  # noqa: E402
 from tests.test_unit_content import Script, rich_track  # noqa: E402
 
 REVIEW = json.dumps({"verdict": "accepted", "met": ["הוגש קוד"], "missing": [], "feedback": "יפה מאוד"})
+# A session whose topic carries this marker gets a Python exercise instead of
+# the default JavaScript one — lets a Playwright test exercise the real
+# Pyodide runner (web/public/pyodide/) without touching every other test.
+PYTHON_TOPIC_MARKER = "קורס-python-e2e"
+PYTHON_EXERCISE = {"track": "code", "language": "python", "title": "תרגיל Python",
+                   "instructions": "כתוב קוד שמדפיס 2", "criteria": ["הדפיס 2"]}
 
 
 # First match wins, so the live-lesson rules go first: the track/unit/discussion
@@ -46,6 +52,7 @@ LESSON_RULES = [
 SCRIPT = [
     *LESSON_RULES,
     ANALYSIS,
+    (lambda s, p: "בונה תרגיל אחד" in s and PYTHON_TOPIC_MARKER in p, json.dumps(PYTHON_EXERCISE)),
     (lambda s, p: "בונה תרגיל אחד" in s, json.dumps(EXERCISE)),
     (lambda s, p: "בודק פתרון" in s, json.dumps({"verdict": "accepted", "feedback": "עובד"})),
     (lambda s, p: "בסוף שיעור ותרגול" in s, json.dumps({"feedback": "כל הכבוד", "homework": "כתוב עוד"})),

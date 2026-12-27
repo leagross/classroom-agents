@@ -77,8 +77,79 @@ export function runJavaScript(code) {
   });
 }
 
-// Only JavaScript runs in the browser today; other languages still go
-// straight to the AI check, exactly as before.
-const RUNNABLE = new Set(["javascript", "js"]);
+// Python: a dedicated worker that loads Pyodide (Python compiled to
+// WebAssembly) from our own origin (web/public/pyodide/, fetched once at
+// build time by scripts/fetch_pyodide.sh — never a third-party CDN) and
+// stays alive across runs, so only the first run in a page pays the load.
+// PY_TIMEOUT_MS is generous because that first load is part of it.
+const PY_TIMEOUT_MS = 20000;
+const PY_LOAD_ERROR = "הדפדפן הזה לא תומך בהרצה כאן";
 
-export const canRun = (language) => RUNNABLE.has((language || "").trim().toLowerCase());
+let pythonWorker = null;
+let nextPyId = 1;
+
+/** Tests only: forget the persistent worker so the next call starts fresh,
+ *  instead of reusing whatever a previous test left running. */
+export function _resetPythonWorkerForTests() {
+  pythonWorker = null;
+}
+
+function getPythonWorker() {
+  if (!pythonWorker) pythonWorker = new Worker("/pyWorker.js");
+  return pythonWorker;
+}
+
+export function runPython(code) {
+  return new Promise((resolve) => {
+    let worker;
+    try {
+      worker = getPythonWorker();
+    } catch {
+      resolve({ ok: false, lines: [], error: PY_LOAD_ERROR });
+      return;
+    }
+    const id = nextPyId++;
+    let settled = false;
+    const finish = (result, kill) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      worker.removeEventListener("message", onMessage);
+      if (kill) {
+        worker.terminate();
+        if (pythonWorker === worker) pythonWorker = null; // reloaded fresh next time
+      }
+      resolve(result);
+    };
+    const timer = setTimeout(
+      () => finish({ ok: false, lines: [], timedOut: true, error: "הריצה ארכה יותר מדי זמן ונעצרה (לולאה אינסופית?)" }, true),
+      PY_TIMEOUT_MS,
+    );
+    function onMessage(e) {
+      if (e.data.id !== id) return; // some other call's answer
+      finish(e.data, false);
+    }
+    worker.addEventListener("message", onMessage);
+    worker.onerror = (e) => finish({ ok: false, lines: [], error: e.message || "שגיאה בהרצה" }, true);
+    worker.postMessage({ id, code });
+  });
+}
+
+const JS_NAMES = new Set(["javascript", "js"]);
+const PY_NAMES = new Set(["python", "py"]);
+
+export const canRun = (language) => {
+  const l = (language || "").trim().toLowerCase();
+  return JS_NAMES.has(l) || PY_NAMES.has(l);
+};
+
+/** First Python run in the page loads Pyodide, which takes a few seconds. */
+export const loadsSlowly = (language) => PY_NAMES.has((language || "").trim().toLowerCase());
+
+/** Runs `code` in whichever of the two runners matches `language`. */
+export function runCode(language, code) {
+  const l = (language || "").trim().toLowerCase();
+  if (JS_NAMES.has(l)) return runJavaScript(code);
+  if (PY_NAMES.has(l)) return runPython(code);
+  return Promise.resolve({ ok: false, lines: [], error: "שפה לא נתמכת" });
+}

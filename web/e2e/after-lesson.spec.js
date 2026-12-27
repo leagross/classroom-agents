@@ -51,3 +51,30 @@ test("after the lesson: a question, practice, homework and a summary", async ({ 
   await expect(page.getByText("שיעורי בית: ציון 90")).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test("a Python exercise runs through Pyodide, served from our own origin", async ({ page, request }) => {
+  const problems = watchProblems(page);
+  const plan = { goals: ["לדעת פייתון"], activities: [], homework: "", presentation: false };
+  // The topic carries e2e_server.py's marker, so the scripted model answers
+  // with a Python exercise instead of the default JavaScript one.
+  const created = await request.post("/api/session", { data: { topic: "קורס-python-e2e", plan } });
+  const { session_id } = await created.json();
+
+  await page.goto(`/app?lesson=${session_id}`);
+  await page.getByRole("button", { name: "לשאלות, תרגול ושיעורי בית" }).click();
+  await page.getByRole("button", { name: /לתרגול/ }).click();
+
+  // First run pays for loading Pyodide (web/public/pyodide/, fetched at
+  // build time — not a CDN), so give it real time instead of the default.
+  await page.getByRole("textbox", { name: "הפתרון שלך" }).fill("print(1 + 1)");
+  await page.getByRole("button", { name: "הרץ בדפדפן" }).click();
+  await expect(page.locator(".code-output")).toContainText("2", { timeout: 20_000 });
+
+  // The same, already-loaded runtime is reused for a second run — including one that errors.
+  await page.getByRole("textbox", { name: "הפתרון שלך" }).fill("print('before'); 1 / 0");
+  await page.getByRole("button", { name: "הרץ בדפדפן" }).click();
+  await expect(page.locator(".code-output.error")).toContainText("before");
+  await expect(page.locator(".code-output.error")).toContainText("ZeroDivisionError");
+
+  expect(problems).toEqual([]);
+});

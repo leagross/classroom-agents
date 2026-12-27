@@ -68,10 +68,22 @@ app.include_router(billing.router)
 if os.path.isdir(os.path.join(WEB_DIST, "assets")):  # absent on a clean checkout that has not run `npm run build`
     app.mount("/assets", StaticFiles(directory=os.path.join(WEB_DIST, "assets")), name="web-assets")
 
+# Pyodide (the in-browser Python runtime, see web/src/lib/codeRunner.js) and
+# the worker script that loads it. Both are copied from web/public/ into
+# web/dist/ by the Vite build; without this mount the catch-all below would
+# answer them with index.html instead, which is not valid JavaScript.
+if os.path.isdir(os.path.join(WEB_DIST, "pyodide")):  # absent until scripts/fetch_pyodide.sh has run
+    app.mount("/pyodide", StaticFiles(directory=os.path.join(WEB_DIST, "pyodide")), name="pyodide")
+
 
 @app.get("/favicon.svg")
 def favicon():
     return FileResponse(os.path.join(WEB_DIST, "favicon.svg"))
+
+
+@app.get("/pyWorker.js")
+def py_worker():
+    return FileResponse(os.path.join(WEB_DIST, "pyWorker.js"), media_type="text/javascript")
 
 
 @app.get("/{full_path:path}")
