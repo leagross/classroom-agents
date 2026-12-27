@@ -94,3 +94,16 @@ export const takeCourse = (entryId) =>
 export const publishTrack = (id) => call(`/api/track/${id}/publish`, { method: "POST" }, "השיתוף נכשל");
 
 export const unpublishTrack = (id) => call(`/api/track/${id}/unpublish`, { method: "POST" }, "ההסרה נכשלה");
+
+export const reportCourse = (entryId, reason, note) =>
+  call(`/api/catalog/${entryId}/report`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, note }),
+  }, "שליחת הדיווח נכשלה");
+
+export const listReported = () => call("/api/admin/catalog", {}, "טעינת הדיווחים נכשלה"); // admins only
+
+export const removeCourse = (entryId) =>
+  call(`/api/admin/catalog/${entryId}/remove`, { method: "POST" }, "ההסרה נכשלה");
+
+export const dismissReports = (entryId) =>
+  call(`/api/admin/catalog/${entryId}/dismiss`, { method: "POST" }, "הפעולה נכשלה");

@@ -7,10 +7,15 @@ attempts, the final project, the goal the student typed and their account never
 go in, and a course that uses uploaded files can't be published at all.
 An approved course is shared by itself (the approval screen says so); the
 owner can take it out again, and it then stays out.
+
+Anyone can report a course. REPORTS_TO_HIDE different reporters hide it until
+an admin decides; a course an admin removed cannot be shared back.
 """
 
 import copy
+import hashlib
 import logging
+import os
 import uuid
 
 import db
@@ -22,6 +27,10 @@ from track_service import TrackRecord, _store
 log = logging.getLogger("catalog")
 
 SHARED_CONTENT = ("readings", "quiz", "quiz_grounded", "briefs")
+REPORTS_TO_HIDE = 3
+MAX_REPORTS = 50
+MAX_NOTE_CHARS = 500
+REASONS = {"wrong": "טעות בתוכן", "inappropriate": "תוכן לא הולם", "personal": "מכיל פרטים אישיים", "other": "אחר"}
 ENTRIES: dict[str, dict] = {}  # in memory, with the DB as the copy that survives restarts
 
 
@@ -31,6 +40,30 @@ class NotShareableError(Exception):
 
 def _units(track):
     return [u for c in track.courses for u in c.units]
+
+
+def _load(entry_id: str) -> dict | None:
+    return ENTRIES.get(entry_id) or db.load_catalog_entry(entry_id)
+
+
+def _save(entry: dict) -> None:
+    ENTRIES[entry["id"]] = entry
+    db.save_catalog_entry(entry["id"], entry)
+
+
+def status(entry_id: str | None) -> str | None:
+    """"listed", "hidden" (reported, waiting for an admin), "removed" (by an
+    admin), "unlisted" (by its owner), or None when there is no entry."""
+    entry = _load(entry_id) if entry_id else None
+    return _status(entry) if entry else None
+
+
+def _status(entry: dict) -> str:
+    if entry.get("removed"):
+        return "removed"
+    if entry.get("unlisted"):
+        return "unlisted"
+    return "hidden" if len(entry.get("reports", [])) >= REPORTS_TO_HIDE else "listed"
 
 
 def publish(record: TrackRecord) -> str:
@@ -43,6 +76,9 @@ def publish(record: TrackRecord) -> str:
     if record.uploads:
         raise NotShareableError("מסלול שנבנה עם קבצים שהעלית לא ניתן לשיתוף, כדי שהחומר שלך יישאר פרטי")
     entry_id = record.catalog_id or str(uuid.uuid4())  # never the track's id: that one opens the track
+    previous = _load(entry_id) or {}
+    if previous.get("removed"):
+        raise NotShareableError("הקורס הוסר מהקטלוג על ידי מנהל ולא ניתן לשתף אותו שוב")
     content = {unit_id: copy.deepcopy({k: c[k] for k in SHARED_CONTENT})
                for unit_id, c in record.content.items()}
     entry = {
@@ -54,9 +90,9 @@ def publish(record: TrackRecord) -> str:
         "time_budget_minutes": record.profile["time_budget_minutes"],
         "sub_topics": flow.sub_topics, "prerequisites": flow.prerequisites,
         "scope": flow.scope, "sources": flow.sources,
+        "reports": previous.get("reports", []),  # an update does not wash them away
     }
-    ENTRIES[entry_id] = entry
-    db.save_catalog_entry(entry_id, entry)
+    _save(entry)
     record.catalog_id = entry_id
     record.unshared = False
     _store(record)
@@ -78,13 +114,19 @@ def auto_share(record: TrackRecord, *, refresh_only: bool = False) -> None:
 
 
 def unpublish(record: TrackRecord) -> None:
-    """Students who already took the course keep their copy."""
-    if record.catalog_id:
+    """Students who already took the course keep their copy. A reported or
+    removed entry is kept, out of sight, so sharing again can't reset it."""
+    if not record.catalog_id:
+        return
+    entry = _load(record.catalog_id)
+    if entry and (entry.get("reports") or entry.get("removed")):
+        _save({**entry, "unlisted": True})
+    else:
         ENTRIES.pop(record.catalog_id, None)
         db.delete_catalog_entry(record.catalog_id)
         record.catalog_id = None
-        record.unshared = True
-        _store(record)
+    record.unshared = True
+    _store(record)
 
 
 def _summary(entry: dict) -> dict:
@@ -98,16 +140,64 @@ def _summary(entry: dict) -> dict:
     }
 
 
-def entries() -> list:
+def _all() -> list:
     found = {e["id"]: e for e in db.list_catalog_entries()}
     found.update(ENTRIES)
-    return [_summary(e) for e in found.values()]
+    return list(found.values())
+
+
+def entries() -> list:
+    return [_summary(e) for e in _all() if _status(e) == "listed"]
+
+
+def report(entry_id: str, reason: str, note: str, reporter: str) -> None:
+    """One report per reporter; reporting again replaces it."""
+    if reason not in REASONS:
+        raise ValueError("סיבת דיווח לא מוכרת")
+    entry = _load(entry_id)
+    if entry is None or _status(entry) in ("removed", "unlisted"):
+        raise KeyError(entry_id)
+    # Only a fingerprint is kept: who reported is nobody's business.
+    who = hashlib.sha256((os.environ.get("SESSION_SECRET", "") + reporter).encode()).hexdigest()[:16]
+    reports = [r for r in entry.get("reports", []) if r["who"] != who]
+    reports.append({"who": who, "reason": reason, "note": note.strip()[:MAX_NOTE_CHARS]})
+    _save({**entry, "reports": reports[-MAX_REPORTS:]})
+    log.warning("[catalog] course reported", extra={"entry": entry_id, "reason": reason, "reports": len(reports)})
+
+
+def reported() -> list:
+    """What an admin has to look at, with the text needed to judge it."""
+    out = []
+    for e in _all():
+        if e.get("removed") or not e.get("reports"):
+            continue
+        texts = [r["text"] for c in e["content"].values() for r in c["readings"].values() if r.get("text")]
+        out.append({**_summary(e), "status": _status(e), "texts": texts,
+                    "reports": [{"reason": REASONS[r["reason"]], "note": r["note"]} for r in e["reports"]]})
+    return sorted(out, key=lambda x: len(x["reports"]), reverse=True)
+
+
+def remove(entry_id: str) -> None:
+    """For good: the written material is deleted, and only a marker stays so the
+    owner can't share it again. Copies already taken are not touched."""
+    entry = _load(entry_id)
+    if entry is None:
+        raise KeyError(entry_id)
+    _save({**entry, "removed": True, "content": {}, "sources": [], "reports": []})
+
+
+def dismiss(entry_id: str) -> None:
+    """The reports were looked at and the course is fine."""
+    entry = _load(entry_id)
+    if entry is None:
+        raise KeyError(entry_id)
+    _save({**entry, "reports": []})
 
 
 def take(entry_id: str, user_email: str | None) -> TrackRecord:
     """A new, already approved copy of the course for this student. No model call."""
-    entry = ENTRIES.get(entry_id) or db.load_catalog_entry(entry_id)
-    if entry is None:
+    entry = _load(entry_id)
+    if entry is None or _status(entry) != "listed":
         raise KeyError(entry_id)
     entry = copy.deepcopy(entry)
     track = track_from_dict(entry["track"])

@@ -33,3 +33,5 @@
 .cp-badge.done { color: #15803d; font-weight: 700; }
 @media (max-width: 800px) { .cp-body.with-side { grid-template-columns: 1fr; } .cp-side { position: static; max-height: none; } }
 .cp-search { width: 100%; max-width: 420px; padding: 10px; margin-bottom: 14px; border: 1.5px solid var(--border); border-radius: 10px; }
+.cp-report { font-size: 13px; color: var(--muted); }
+.cp-report select, .cp-report textarea { display: block; width: 100%; margin: 6px 0; padding: 6px; border: 1px solid var(--border); border-radius: 8px; }

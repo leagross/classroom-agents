@@ -78,3 +78,58 @@ def test_an_approved_course_with_uploads_is_not_shared_by_itself(client, fake_an
     tid = approved_track(client, fake_anthropic, uploads=[{"title": "שלי", "text": "חומר פרטי שלי"}])
     assert client.get(f"/api/track/{tid}").json()["catalog_id"] is None
     assert client.get("/api/catalog").json()["courses"] == []
+
+
+def _report(entry_id, who, reason="wrong"):
+    catalog.report(entry_id, reason, "הערה", who)
+
+
+def test_enough_different_reporters_hide_a_course(client, fake_anthropic):
+    tid = approved_track(client, fake_anthropic)
+    entry_id = client.get(f"/api/track/{tid}").json()["catalog_id"]
+    for _ in range(5):  # the same person counts once
+        assert client.post(f"/api/catalog/{entry_id}/report", json={"reason": "wrong"}).status_code in (200, 429)
+    _report(entry_id, "b")
+    assert len(client.get("/api/catalog").json()["courses"]) == 1
+    _report(entry_id, "c")
+    assert client.get("/api/catalog").json()["courses"] == []
+    assert client.post(f"/api/catalog/{entry_id}/take").status_code == 404
+    assert client.get(f"/api/track/{tid}").json()["catalog_status"] == "hidden"
+    # Taking it out and sharing again does not wash the reports away.
+    client.post(f"/api/track/{tid}/unpublish")
+    assert client.post(f"/api/track/{tid}/publish").json()["catalog_status"] == "hidden"
+
+
+def test_only_an_admin_removes_and_a_removed_course_stays_out(client, fake_anthropic, monkeypatch):
+    tid = approved_track(client, fake_anthropic)
+    entry_id = client.get(f"/api/track/{tid}").json()["catalog_id"]
+    _report(entry_id, "a", "personal")
+    for path in ("remove", "dismiss"):
+        assert client.post(f"/api/admin/catalog/{entry_id}/{path}").status_code == 403
+    assert client.get("/api/admin/catalog").status_code == 403
+
+    monkeypatch.setenv("ADMIN_EMAILS", "Boss@example.com")
+    monkeypatch.setattr("routers.catalog._user_email", lambda request: "boss@example.com")
+    listed = client.get("/api/admin/catalog").json()["courses"]
+    assert listed[0]["reports"] == [{"reason": "מכיל פרטים אישיים", "note": "הערה"}]
+    assert client.post(f"/api/admin/catalog/{entry_id}/remove").status_code == 200
+    assert client.get("/api/catalog").json()["courses"] == []
+    assert catalog.ENTRIES[entry_id]["content"] == {}
+    client.post(f"/api/track/{tid}/unpublish")
+    r = client.post(f"/api/track/{tid}/publish")
+    assert r.status_code == 409 and "הוסר" in r.json()["detail"]
+
+
+def test_dismissing_reports_brings_a_course_back(client, fake_anthropic):
+    tid = approved_track(client, fake_anthropic)
+    entry_id = client.get(f"/api/track/{tid}").json()["catalog_id"]
+    for who in "abc":
+        _report(entry_id, who)
+    catalog.dismiss(entry_id)
+    assert len(client.get("/api/catalog").json()["courses"]) == 1
+
+
+def test_an_unknown_reason_is_refused(client, fake_anthropic):
+    tid = approved_track(client, fake_anthropic)
+    entry_id = client.get(f"/api/track/{tid}").json()["catalog_id"]
+    assert client.post(f"/api/catalog/{entry_id}/report", json={"reason": "x"}).status_code == 422

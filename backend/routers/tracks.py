@@ -96,7 +96,8 @@ def list_tracks(request: Request, ids: str = ""):
 
 @router.get("/api/track/{track_id}")
 def get_track(track_id: str, request: Request):
-    return _track_or_404(track_id, request).to_dict()
+    record = _track_or_404(track_id, request)
+    return {**record.to_dict(), "catalog_status": catalog.status(record.catalog_id)}
 
 
 @router.post("/api/track/{track_id}/approve")

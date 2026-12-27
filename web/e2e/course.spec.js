@@ -73,6 +73,9 @@ test("a course from goal to a finished unit and an accepted project stage", asyn
   await page.getByPlaceholder(/מפתח AI/).fill(title);
   await page.getByRole("button", { name: "בנה מסלול" }).click();
   await expect(page.getByRole("button", { name: "לבנות קורס חדש בכל זאת" })).toBeVisible();
+  await page.getByText("דיווח על תוכן").first().click();
+  await page.getByRole("button", { name: "שלח דיווח" }).first().click();
+  await expect(page.getByText("תודה, הדיווח התקבל.")).toBeVisible();
   await page.getByRole("button", { name: "ללמוד את הקורס הזה" }).first().click();
   await expect(page.getByText("הקורס הזה נלקח מהקטלוג.")).toBeVisible(); // the copy, not the shared one
   expect(page.url()).not.toBe(courseUrl);

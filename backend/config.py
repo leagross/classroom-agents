@@ -33,3 +33,9 @@ def cors_origins() -> list[str]:
     if configured:
         return configured
     return [] if is_production() else ["*"]
+
+
+def admin_emails() -> set[str]:
+    """Who may remove reported catalog courses: ADMIN_EMAILS, comma-separated.
+    They have to sign in with Google; nobody is an admin when it is unset."""
+    return {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import ReportCourse from "./ReportCourse";
 import { takeCourse } from "../../lib/api/track";
 import { rememberTrack } from "../../lib/recentTracks";
 import { DEPTH_OPTIONS, LEVEL_LABEL } from "../../lib/intake";
@@ -49,6 +50,7 @@ export default function CatalogCards({ courses }) {
             <button className="btn btn-primary" onClick={() => take(c.id)} disabled={!!busy}>
               {busy === c.id ? "מוסיף..." : "ללמוד את הקורס הזה"}
             </button>
+            <ReportCourse entryId={c.id} title={c.title} />
           </div>
         ))}
       </div>
