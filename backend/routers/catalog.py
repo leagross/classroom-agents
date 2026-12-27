@@ -11,6 +11,10 @@ from routers.tracks import _track_or_404, _user_email
 
 router = APIRouter()
 REPORT_CALL = limit("report", 5)
+# Scoped per signed-in admin account (client_id uses "u:<email>" once signed
+# in), so one compromised account can only act this fast — slow enough that
+# a mass-removal script doesn't empty the catalog before anyone notices.
+ADMIN_CALL = limit("admin", 20)
 
 
 class Report(BaseModel):
@@ -46,19 +50,25 @@ def report_course(entry_id: str, req: Report, request: Request):
 @router.get("/api/admin/catalog")
 def reported_courses(request: Request):
     _require_admin(request)
-    return {"courses": catalog.reported()}
+    return {"courses": catalog.reported(), "removed": catalog.removed_entries()}
 
 
-@router.post("/api/admin/catalog/{entry_id}/remove")
+@router.post("/api/admin/catalog/{entry_id}/remove", dependencies=[ADMIN_CALL])
 def remove_course(entry_id: str, request: Request):
     _require_admin(request)
-    return _on_entry(catalog.remove, entry_id)
+    return _on_entry(catalog.remove, entry_id, _user_email(request))
 
 
-@router.post("/api/admin/catalog/{entry_id}/dismiss")
+@router.post("/api/admin/catalog/{entry_id}/restore", dependencies=[ADMIN_CALL])
+def restore_course(entry_id: str, request: Request):
+    _require_admin(request)
+    return _on_entry(catalog.restore, entry_id, _user_email(request))
+
+
+@router.post("/api/admin/catalog/{entry_id}/dismiss", dependencies=[ADMIN_CALL])
 def dismiss_reports(entry_id: str, request: Request):
     _require_admin(request)
-    return _on_entry(catalog.dismiss, entry_id)
+    return _on_entry(catalog.dismiss, entry_id, _user_email(request))
 
 
 @router.get("/api/catalog")

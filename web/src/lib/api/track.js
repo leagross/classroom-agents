@@ -100,10 +100,13 @@ export const reportCourse = (entryId, reason, note) =>
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, note }),
   }, "שליחת הדיווח נכשלה");
 
-export const listReported = () => call("/api/admin/catalog", {}, "טעינת הדיווחים נכשלה"); // admins only
+export const listReported = () => call("/api/admin/catalog", {}, "טעינת הדיווחים נכשלה"); // admins only -> { courses, removed }
 
 export const removeCourse = (entryId) =>
   call(`/api/admin/catalog/${entryId}/remove`, { method: "POST" }, "ההסרה נכשלה");
+
+export const restoreCourse = (entryId) =>
+  call(`/api/admin/catalog/${entryId}/restore`, { method: "POST" }, "השחזור נכשל");
 
 export const dismissReports = (entryId) =>
   call(`/api/admin/catalog/${entryId}/dismiss`, { method: "POST" }, "הפעולה נכשלה");

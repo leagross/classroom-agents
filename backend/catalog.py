@@ -10,6 +10,14 @@ owner can take it out again, and it then stays out.
 
 Anyone can report a course. REPORTS_TO_HIDE different reporters hide it until
 an admin decides; a course an admin removed cannot be shared back.
+
+Removal hides the entry but does not erase it: a compromised or careless
+admin account can take every course out of the catalog, but — unlike a
+destructive delete — that is undone with one restore call, and every admin
+action is logged with who did it. A removed entry stays inert either way:
+nothing public ever reads an entry whose status isn't "listed" or "hidden",
+and nothing here ever touches a student's own TrackRecord, so removal can
+empty the catalog but can never take away what a student already has.
 """
 
 import copy
@@ -177,21 +185,42 @@ def reported() -> list:
     return sorted(out, key=lambda x: len(x["reports"]), reverse=True)
 
 
-def remove(entry_id: str) -> None:
-    """For good: the written material is deleted, and only a marker stays so the
-    owner can't share it again. Copies already taken are not touched."""
+def remove(entry_id: str, by: str) -> None:
+    """Take the course out of the catalog and block it from being shared
+    again. The content is kept, not erased — nothing public ever reads an
+    entry that isn't "listed" or "hidden", so keeping it costs nothing in
+    exposure — which is what makes `restore` possible if this was a mistake
+    or an abused account rather than a real problem."""
     entry = _load(entry_id)
     if entry is None:
         raise KeyError(entry_id)
-    _save({**entry, "removed": True, "content": {}, "sources": [], "reports": []})
+    _save({**entry, "removed": True})
+    log.warning("[catalog] %s removed course %s (%s)", by, entry_id, entry["track"].get("title"))
 
 
-def dismiss(entry_id: str) -> None:
+def restore(entry_id: str, by: str) -> None:
+    """Undo `remove`. Reports are cleared too — this is the admin saying the
+    course is fine, the same judgment `dismiss` makes."""
+    entry = _load(entry_id)
+    if entry is None or not entry.get("removed"):
+        raise KeyError(entry_id)
+    _save({**entry, "removed": False, "reports": []})
+    log.warning("[catalog] %s restored course %s (%s)", by, entry_id, entry["track"].get("title"))
+
+
+def dismiss(entry_id: str, by: str) -> None:
     """The reports were looked at and the course is fine."""
     entry = _load(entry_id)
     if entry is None:
         raise KeyError(entry_id)
     _save({**entry, "reports": []})
+    log.warning("[catalog] %s dismissed reports on course %s (%s)", by, entry_id, entry["track"].get("title"))
+
+
+def removed_entries() -> list:
+    """What an admin sees to undo a removal — kept separate from `reported`
+    so a removed course (already handled) doesn't clutter the open queue."""
+    return [_summary(e) for e in _all() if e.get("removed")]
 
 
 def take(entry_id: str, user_email: str | None) -> TrackRecord:

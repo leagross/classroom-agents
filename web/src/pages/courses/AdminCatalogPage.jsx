@@ -2,16 +2,17 @@ import { useCallback, useEffect, useState } from "react";
 import CoursesLayout from "../../components/track/CoursesLayout";
 import SimpleText from "../../components/SimpleText";
 import usePageTitle from "../../hooks/usePageTitle";
-import { dismissReports, listReported, removeCourse } from "../../lib/api/track";
+import { dismissReports, listReported, removeCourse, restoreCourse } from "../../lib/api/track";
 
-/** Reported courses, for an admin: read what was flagged, then remove or keep. */
+/** Reported courses, for an admin: read what was flagged, then remove or keep.
+ *  Removal takes a course out of the catalog but does not erase it — it stays
+ *  listed below so a mistake, or an abused admin account, can be undone. */
 export default function AdminCatalogPage() {
   usePageTitle("דיווחים בקטלוג");
-  const [courses, setCourses] = useState(null);
+  const [data, setData] = useState(null); // { courses, removed }
   const [error, setError] = useState("");
 
-  const load = useCallback(
-    () => listReported().then((r) => setCourses(r.courses)).catch((e) => setError(e.message)), []);
+  const load = useCallback(() => listReported().then(setData).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
 
   async function act(action, id, question) {
@@ -29,8 +30,8 @@ export default function AdminCatalogPage() {
     <CoursesLayout>
       <h1>דיווחים בקטלוג</h1>
       {error && <p role="alert" className="setup-error">{error}</p>}
-      {courses?.length === 0 && <p className="cp-muted">אין דיווחים פתוחים.</p>}
-      {courses?.map((c) => (
+      {data?.courses.length === 0 && <p className="cp-muted">אין דיווחים פתוחים.</p>}
+      {data?.courses.map((c) => (
         <section key={c.id} className="cp-course-block">
           <h3>{c.title}</h3>
           <p>{c.status === "hidden" ? "מוסתר עד להחלטה" : c.status === "unlisted" ? "הוסר על ידי היוצר" : "מוצג בקטלוג"}</p>
@@ -41,10 +42,27 @@ export default function AdminCatalogPage() {
             {c.texts.map((t, i) => <SimpleText key={i} text={t} />)}
           </details>
           <button className="btn btn-primary"
-            onClick={() => act(removeCourse, c.id, `להסיר לצמיתות את "${c.title}"? אי אפשר לבטל.`)}>הסרה לצמיתות</button>{" "}
+            onClick={() => act(removeCourse, c.id, `להסיר את "${c.title}" מהקטלוג? אפשר לשחזר אחר כך למטה.`)}>
+            הסרה מהקטלוג
+          </button>{" "}
           <button className="btn btn-ghost" onClick={() => act(dismissReports, c.id)}>הקורס תקין</button>
         </section>
       ))}
+
+      {data?.removed.length > 0 && (
+        <>
+          <h2>הוסרו</h2>
+          <p className="cp-muted">
+            לא נמחקו — אפשר לשחזר כל אחד מהם. אם זה קרה בלי שעשית את זה, זה סימן שמישהו אחר נכנס לחשבון המנהל.
+          </p>
+          {data.removed.map((c) => (
+            <section key={c.id} className="cp-course-block">
+              <h3>{c.title}</h3>
+              <button className="btn btn-ghost" onClick={() => act(restoreCourse, c.id)}>שחזור לקטלוג</button>
+            </section>
+          ))}
+        </>
+      )}
     </CoursesLayout>
   );
 }

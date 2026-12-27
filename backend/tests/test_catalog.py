@@ -102,6 +102,9 @@ def test_enough_different_reporters_hide_a_course(client, fake_anthropic):
 
 def test_only_an_admin_removes_and_a_removed_course_stays_out(client, fake_anthropic, monkeypatch):
     tid = approved_track(client, fake_anthropic)
+    fake_anthropic(Script().rules())
+    unit_id = client.get(f"/api/track/{tid}").json()["track"]["courses"][0]["units"][0]["id"]
+    client.post(f"/api/track/{tid}/unit/{unit_id}/content", headers=H)
     entry_id = client.get(f"/api/track/{tid}").json()["catalog_id"]
     _report(entry_id, "a", "personal")
     for path in ("remove", "dismiss"):
@@ -114,10 +117,30 @@ def test_only_an_admin_removes_and_a_removed_course_stays_out(client, fake_anthr
     assert listed[0]["reports"] == [{"reason": "מכיל פרטים אישיים", "note": "הערה"}]
     assert client.post(f"/api/admin/catalog/{entry_id}/remove").status_code == 200
     assert client.get("/api/catalog").json()["courses"] == []
-    assert catalog.ENTRIES[entry_id]["content"] == {}
+    # Kept, not erased: a compromised or mistaken removal is still undoable.
+    assert catalog.ENTRIES[entry_id]["content"]
     client.post(f"/api/track/{tid}/unpublish")
     r = client.post(f"/api/track/{tid}/publish")
     assert r.status_code == 409 and "הוסר" in r.json()["detail"]
+
+
+def test_a_removal_is_logged_and_can_be_undone(client, fake_anthropic, monkeypatch, caplog):
+    tid = approved_track(client, fake_anthropic)
+    entry_id = client.get(f"/api/track/{tid}").json()["catalog_id"]
+    monkeypatch.setenv("ADMIN_EMAILS", "boss@example.com")
+    monkeypatch.setattr("routers.catalog._user_email", lambda request: "boss@example.com")
+
+    assert client.post(f"/api/admin/catalog/{entry_id}/restore").status_code == 404  # nothing to undo yet
+    client.post(f"/api/admin/catalog/{entry_id}/remove")
+    assert "boss@example.com" in caplog.text and entry_id in caplog.text
+
+    removed = client.get("/api/admin/catalog").json()["removed"]
+    assert removed[0]["id"] == entry_id
+    assert client.get("/api/catalog").json()["courses"] == []
+    assert client.post(f"/api/admin/catalog/{entry_id}/restore").status_code == 200
+    assert len(client.get("/api/catalog").json()["courses"]) == 1
+    assert client.get("/api/admin/catalog").json()["removed"] == []
+    assert client.get(f"/api/track/{tid}").json()["catalog_status"] == "listed"
 
 
 def test_dismissing_reports_brings_a_course_back(client, fake_anthropic):
@@ -125,7 +148,7 @@ def test_dismissing_reports_brings_a_course_back(client, fake_anthropic):
     entry_id = client.get(f"/api/track/{tid}").json()["catalog_id"]
     for who in "abc":
         _report(entry_id, who)
-    catalog.dismiss(entry_id)
+    catalog.dismiss(entry_id, "boss@example.com")
     assert len(client.get("/api/catalog").json()["courses"]) == 1
 
 
