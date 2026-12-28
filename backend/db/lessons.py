@@ -120,7 +120,7 @@ def list_lessons_for_user(user_email: str, limit: int = 20):
         rows = conn.execute(
             text(
                 """
-                SELECT id, topic, round_count, created_at, plan, activity_index, awaiting_user
+                SELECT id, topic, round_count, created_at, plan, activity_index, awaiting_user, usage, after_lesson
                 FROM lessons
                 WHERE user_email = :user_email
                 ORDER BY created_at DESC
@@ -132,7 +132,8 @@ def list_lessons_for_user(user_email: str, limit: int = 20):
         lessons = [dict(r) for r in rows]
         for lesson in lessons:
             lesson["plan"] = json.loads(lesson["plan"]) if lesson.get("plan") else None
-        lesson["usage"] = json.loads(lesson["usage"]) if lesson.get("usage") else None
+            lesson["usage"] = json.loads(lesson["usage"]) if lesson.get("usage") else None
+            lesson["after_lesson"] = json.loads(lesson["after_lesson"]) if lesson.get("after_lesson") else None
         return lessons
 
 

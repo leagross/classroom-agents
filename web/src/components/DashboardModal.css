@@ -36,3 +36,5 @@
   background: var(--surface-2);
 }
 .syllabus-progress { color: var(--muted); font-weight: 600; }
+.dashboard-gaps { padding-inline-start: 18px; margin: 0 0 12px; }
+.dashboard-gaps li { margin-bottom: 6px; }

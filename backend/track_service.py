@@ -170,6 +170,15 @@ def list_for(user_email: str | None, ids: list) -> list:
     return [summary(r) for r in found.values() if r.flow.track is not None]
 
 
+def owned_records(user_email: str, limit: int = 5) -> list:
+    """The signed-in student's own tracks, most recently stored first (the ones in this
+    process, plus what the database has)."""
+    found = {r.id: r for r in TRACKS.values() if r.user_email == user_email}
+    for row in db.list_tracks_for_user(user_email, limit=limit):
+        found.setdefault(row["id"], TrackRecord.from_dict(row["data"], user_email))
+    return [r for r in found.values() if r.flow.track is not None][:limit]
+
+
 def _store(record: TrackRecord) -> None:
     TRACKS[record.id] = record
     db.save_track(record.id, record.user_email, record.to_storage())

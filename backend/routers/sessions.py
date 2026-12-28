@@ -9,6 +9,8 @@ import diagnostic
 import lesson_plan
 import session_state
 import syllabus
+import track_service
+import weak_spots
 from agents import POOL, TEACHER
 from routers.deps import ApiKey
 from routers.deps import require_profile as _require_profile
@@ -160,7 +162,10 @@ def list_lessons(request: Request):
     user = request.session.get("user")
     if not user:
         raise HTTPException(status_code=401, detail="not signed in")
-    return {"lessons": db.list_lessons_for_user(user["email"])}
+    lessons = db.list_lessons_for_user(user["email"])
+    for lesson in lessons:
+        lesson.pop("after_lesson", None)  # the submissions' text is for the lesson's own screen
+    return {"lessons": lessons}
 
 
 def _lesson_status(row: dict) -> str:
@@ -174,6 +179,27 @@ def _lesson_status(row: dict) -> str:
     if not row.get("plan"):
         return "review"
     return "completed" if lesson_from_row(row).is_complete() else "in_progress"
+
+
+MAX_OPEN_GAPS = 8
+
+
+def _after_summary(lesson: dict) -> dict | None:
+    """How the stages after a lesson (questions, practice, homework) went, if the student got to the summary."""
+    summary = (lesson.pop("after_lesson", None) or {}).get("summary")
+    if not summary:
+        return None
+    return {"grade": summary.get("grade"), "practice_solved": summary.get("practice_solved"),
+            "gaps": summary.get("gaps", []), "unclear": summary.get("unclear", [])}
+
+
+def _track_weak_spots(email: str) -> list:
+    out = []
+    for record in track_service.owned_records(email):
+        items = weak_spots.collect(record)
+        if items:
+            out.append({"track_id": record.id, "title": record.flow.track.title, "items": items})
+    return out
 
 
 @router.get("/api/dashboard")
@@ -191,6 +217,7 @@ def get_dashboard(request: Request):
     for lesson in lessons:
         lesson["status"] = _lesson_status(lesson)
         lesson.pop("plan", None)  # the full plan isn't needed by the dashboard view
+        lesson["after"] = _after_summary(lesson)
 
     syllabi = db.list_syllabi_for_user(email, limit=50)
     syllabus_summaries = [
@@ -203,7 +230,18 @@ def get_dashboard(request: Request):
         for s in syllabi
     ]
 
+    grades = [l["after"]["grade"] for l in lessons if l["after"] and l["after"]["grade"] is not None]
+    open_gaps = []
+    for l in lessons:  # newest first
+        if l["after"]:
+            open_gaps += [{"topic": l["topic"], "kind": "homework", "text": t} for t in l["after"]["gaps"]]
+            open_gaps += [{"topic": l["topic"], "kind": "question", "text": t} for t in l["after"]["unclear"]]
+
     return {
+        "graded_lessons": len(grades),
+        "average_grade": round(sum(grades) / len(grades)) if grades else None,
+        "open_gaps": open_gaps[:MAX_OPEN_GAPS],
+        "track_weak_spots": _track_weak_spots(email),
         "total_lessons": len(lessons),
         "completed_lessons": sum(1 for l in lessons if l["status"] == "completed"),
         "in_progress_lessons": sum(1 for l in lessons if l["status"] == "in_progress"),

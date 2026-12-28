@@ -132,3 +132,5 @@ textarea { font-family: inherit; }
 .usage-details summary { cursor: pointer; }
 .usage-details .usage-note { margin: 0; }
 .usage-details ul { margin: 4px 0; max-height: 20vh; overflow-y: auto; }
+/* A link inside a sentence must not rely on colour alone to be told apart. */
+.text-link { text-decoration: underline; }

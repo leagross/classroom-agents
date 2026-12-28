@@ -19,7 +19,7 @@ export default function WeakSpots({ trackId, refreshKey }) {
       <ul>
         {items.map((w, i) => (
           <li key={i}>
-            <Link to={`/courses/${trackId}/unit/${w.unit_id}`}>{w.unit_title}</Link>
+            <Link className="text-link" to={`/courses/${trackId}/unit/${w.unit_id}`}>{w.unit_title}</Link>
             {" — "}{w.text} <span className="cp-muted">({w.label})</span>
           </li>
         ))}

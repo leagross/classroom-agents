@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { blockExternal, watchProblems, FAKE_KEY } from "./helpers";
 
@@ -71,6 +72,7 @@ test("a course from goal to a finished unit and an accepted project stage", asyn
   const weak = page.getByRole("region", { name: "כדאי לחזור על" });
   await expect(weak).toContainText("מה ההבדל בין X ל-Y?");
   await expect(weak.getByRole("link", { name: "מבוא" })).toHaveAttribute("href", /\/unit\/u1$/);
+  expect((await new AxeBuilder({ page }).include("[aria-label='כדאי לחזור על']").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
   await page.unroute("**/api/track/*/weak-spots");
 
   // Approving shared it. Asking for the same goal again offers the ready course.

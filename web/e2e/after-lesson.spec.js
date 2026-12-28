@@ -78,3 +78,24 @@ test("a Python exercise runs through Pyodide, served from our own origin", async
 
   expect(problems).toEqual([]);
 });
+
+test("the progress dashboard shows grades and what to review, with links back to the units", async ({ page }) => {
+  // Signing in needs Google, so the server's answer is stubbed; backend/tests/test_dashboard.py covers what it computes.
+  await page.route("**/api/dashboard", (route) => route.fulfill({ json: {
+    total_lessons: 2, completed_lessons: 1, in_progress_lessons: 1, topics_covered: ["פייתון"], syllabi: [],
+    graded_lessons: 1, average_grade: 72,
+    open_gaps: [{ topic: "לולאות", kind: "homework", text: "תנאי עצירה" }],
+    track_weak_spots: [{ track_id: "t1", title: "מסלול פייתון", items: [
+      { unit_id: "u3", unit_title: "פונקציות", kind: "quiz", label: "שאלה בבוחן", text: "מה מחזירה פונקציה בלי return?" }] }],
+    recent_lessons: [{ id: "l1", topic: "לולאות", after: { grade: 72, gaps: ["תנאי עצירה"], unclear: [] } }],
+  } }));
+  await page.goto("/app");
+  await page.getByTitle("ההתקדמות שלי").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("ציון ממוצע");
+  await expect(dialog).toContainText("תנאי עצירה");
+  await expect(dialog.getByRole("link", { name: "פונקציות" })).toHaveAttribute("href", "/courses/t1/unit/u3");
+  await expect(dialog.locator(".syllabus-progress")).toContainText("72");
+  const axe = await new AxeBuilder({ page }).include("[role=dialog]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(axe.violations).toEqual([]);
+});
