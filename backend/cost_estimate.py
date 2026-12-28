@@ -26,7 +26,7 @@ BUILDER_IN_PER_SOURCE = 45            # one "title | url" line
 BUILDER_OUT_PER_UNIT = (350, 650)     # JSON for one unit with its components
 REVIEW = (900, 250)                   # coverage reviewer; input grows with the outline
 REVIEW_IN_PER_UNIT = 60
-UPLOAD_EXCERPT_TOKENS = 250           # per uploaded file; the builder sees only an excerpt
+UPLOAD_EXCERPT_TOKENS = 500           # per uploaded file; the builder sees only the start of each section
 SOURCES_FOUND = 12                    # typical; the client searches per sub-topic
 
 # Per unit, when the student first opens it.

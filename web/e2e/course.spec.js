@@ -63,6 +63,16 @@ test("a course from goal to a finished unit and an accepted project stage", asyn
   await page.goto("/courses");
   await expect(page.locator(".cp-card").first()).toContainText("1 מתוך 1");
 
+  // What an earlier unit left unclear is listed on the course page, linking back to the unit.
+  // (The server side is covered by backend/tests/test_weak_spots.py; here only the screen.)
+  await page.route("**/api/track/*/weak-spots", (route) => route.fulfill({ json: { items: [
+    { unit_id: "u1", unit_title: "מבוא", kind: "quiz", label: "שאלה בבוחן", text: "מה ההבדל בין X ל-Y?" }] } }));
+  await page.goto(courseUrl);
+  const weak = page.getByRole("region", { name: "כדאי לחזור על" });
+  await expect(weak).toContainText("מה ההבדל בין X ל-Y?");
+  await expect(weak.getByRole("link", { name: "מבוא" })).toHaveAttribute("href", /\/unit\/u1$/);
+  await page.unroute("**/api/track/*/weak-spots");
+
   // Approving shared it. Asking for the same goal again offers the ready course.
   await page.goto("/courses/new");
   await page.getByPlaceholder(/מפתח AI/).fill("AI");

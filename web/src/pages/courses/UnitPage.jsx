@@ -77,7 +77,17 @@ export default function UnitPage() {
                   )}
                 </>
               )}
-              {c.reading?.kind === "upload" && <SimpleText text={c.reading.text} />}
+              {c.reading?.kind === "upload" && (
+                <>
+                  {c.reading.source_chars > c.reading.text.length && (
+                    <p className="cp-muted">
+                      הקטעים מהקובץ שלך שקשורים ליחידה הזו ({c.reading.text.length.toLocaleString()} מתוך{" "}
+                      {c.reading.source_chars.toLocaleString()} תווים). הבוחן נכתב מהם.
+                    </p>
+                  )}
+                  <SimpleText text={c.reading.text} />
+                </>
+              )}
               {c.url && <a href={c.url} target="_blank" rel="noreferrer noopener">{c.url}</a>}
               {c.brief && <SimpleText text={c.brief} />}
             </section>

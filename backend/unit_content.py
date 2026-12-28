@@ -19,6 +19,7 @@ from domain.curriculum import ComponentKind, Unit
 from domain.teacher_actions import generate_verified, teaching_contract_for
 from json_utils import extract_json
 from track_builder import TrackBuildError
+from upload_slices import relevant
 
 log = logging.getLogger("unit_content")
 
@@ -98,9 +99,12 @@ def build_unit_content(unit: Unit, learner: dict | None, uploads: list, api_key=
             continue
         key = str(i)
         if comp.upload_id:
-            body = upload_text.get(comp.upload_id, "")
-            readings[key] = {"kind": "upload", "text": body, "verified": None}
-            study.append(body[:6000])
+            whole = upload_text.get(comp.upload_id, "")
+            # Only the sections this unit is about, so that what the student reads
+            # and what the quiz asks about are the same text.
+            body = relevant(whole, f"{unit.title} {unit.goal} {comp.title}")
+            readings[key] = {"kind": "upload", "text": body, "verified": None, "source_chars": len(whole)}
+            study.append(body)
         elif comp.url:
             readings[key] = {"kind": "link", "text": "", "verified": None}
         else:

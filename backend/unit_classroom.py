@@ -10,11 +10,12 @@ from domain.curriculum import ComponentKind, Unit
 from domain.learner import LearnerProfile
 from lesson_plan import generate_lesson_plan
 
+WEAK_IN_PLAN = 5  # earlier weak spots handed to the planner
 MATERIAL_CHARS = 4000  # enough to plan from; the whole reading would cost on every retry
 
 
-def lesson_context(unit: Unit, content: dict) -> str:
-    """What the planner is told about this unit."""
+def lesson_context(unit: Unit, content: dict, weak: list = ()) -> str:
+    """What the planner is told about this unit, and about what earlier units left unclear."""
     parts = [
         "השיעור הזה הוא תרגול בכיתה של יחידה שהתלמיד כבר למד. בנה את הפעילויות סביב החומר שלה: "
         "בדוק הבנה, תרגל ויישם, ואל תלמד מחדש הכל מההתחלה.",
@@ -30,6 +31,9 @@ def lesson_context(unit: Unit, content: dict) -> str:
     missed = [content["quiz"][i]["question"] for i in (last or {}).get("missed", [])]
     if missed:
         parts.append("שאלות שהתלמיד טעה בהן בבוחן, שכדאי לחזור עליהן:\n" + "\n".join(f"- {q}" for q in missed))
+    if weak:
+        parts.append("נקודות שהתלמיד התקשה בהן ביחידות קודמות (חזור אליהן רק כשהן קשורות לנושא היחידה הזו):\n"
+                     + "\n".join(f"- [{w['unit_title']}] {w['text']}" for w in weak[:WEAK_IN_PLAN]))
     return "\n\n".join(parts)
 
 
@@ -44,11 +48,11 @@ def existing_session(content: dict):
         return None
 
 
-def open_session(unit: Unit, content: dict, learner: dict | None, user_email, api_key=None):
+def open_session(unit: Unit, content: dict, learner: dict | None, user_email, api_key=None, weak: list = ()):
     pool = session_state.resolve_pool(unit.title)
     profile = LearnerProfile(**learner) if learner else None
     plan = generate_lesson_plan(unit.title, pool, api_key=api_key, profile=profile,
-                                context=lesson_context(unit, content))
+                                context=lesson_context(unit, content, weak))
     session = session_state.create_session(
         unit.title, pool_keys=[a.key for a in pool], user_email=user_email, plan=plan)
     content["classroom"] = session.id

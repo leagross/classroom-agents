@@ -1,5 +1,6 @@
 import { Link, Navigate, useParams } from "react-router-dom";
 import ShareCourse from "../../components/track/ShareCourse";
+import WeakSpots from "../../components/track/WeakSpots";
 import UsageNote from "../../components/UsageNote";
 import Progress from "../../components/Progress";
 import usePageTitle from "../../hooks/usePageTitle";
@@ -32,6 +33,8 @@ export default function CourseHome() {
           {progress.done_units ? "המשך: " : "התחל: "}{nextTitle}
         </Link>
       ) : <p>כל היחידות הושלמו. 🎉</p>}
+
+      <WeakSpots trackId={id} />
 
       {track.courses.map((c, ci) => (
         <section key={c.id} className="cp-course-block">

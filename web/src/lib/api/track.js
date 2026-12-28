@@ -110,3 +110,6 @@ export const restoreCourse = (entryId) =>
 
 export const dismissReports = (entryId) =>
   call(`/api/admin/catalog/${entryId}/dismiss`, { method: "POST" }, "הפעולה נכשלה");
+
+/** What the student has not got right yet, across the whole track: [{unit_id, unit_title, kind, label, text}]. */
+export const getWeakSpots = (id) => call(`/api/track/${id}/weak-spots`, {}, "טעינת נקודות החיזוק נכשלה");

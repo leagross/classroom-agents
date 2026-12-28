@@ -7,6 +7,7 @@ import billing
 import catalog
 import cost_estimate
 import track_service
+import weak_spots
 from lesson_plan import LessonPlanGenerationError
 from routers.deps import ApiKey
 from routers.rate_limit import HEAVY_CALL, MODEL_CALL
@@ -234,6 +235,12 @@ def open_track_classroom(track_id: str, unit_id: str, request: Request,
         return {"session_id": session.id}
 
     return _unit_call(track_id, unit_id, request, open_it)
+
+
+@router.get("/api/track/{track_id}/weak-spots")
+def get_weak_spots(track_id: str, request: Request):
+    """What the student has not got right yet, across the whole track."""
+    return {"items": weak_spots.collect(_track_or_404(track_id, request))}
 
 
 @router.get("/api/track/{track_id}/unit/{unit_id}")

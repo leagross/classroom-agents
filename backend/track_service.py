@@ -21,6 +21,8 @@ from domain.project_work import ProjectWork, ProjectWorkError
 from project_builder import build_project, validate_project
 from track_editor import edit_track
 import unit_classroom
+import weak_spots
+from upload_slices import outline
 import unit_discussion
 from upload_check import NotTextError, require_text  # noqa: F401 — NotTextError is re-exported for the routes
 import usage
@@ -34,7 +36,6 @@ log = logging.getLogger("track_service")
 MAX_SOURCES = 50
 MAX_UPLOADS = 10
 MAX_UPLOAD_CHARS = 200_000
-EXCERPT_CHARS = 600
 TRACKS: dict[str, "TrackRecord"] = {}
 
 
@@ -51,8 +52,9 @@ class TrackRecord:
         self.usage = Usage()  # what building and running this track has cost the student's key
 
     def upload_refs(self) -> list:
-        """What the builder sees of each upload: where it is and what it starts with."""
-        return [{"id": u["id"], "title": u["title"], "excerpt": u["text"][:EXCERPT_CHARS]} for u in self.uploads]
+        """What the builder sees of each upload: its size, and where each of its sections starts."""
+        return [{"id": u["id"], "title": u["title"], "excerpt": outline(u["text"]), "chars": len(u["text"])}
+                for u in self.uploads]
 
     def to_dict(self) -> dict:
         f = self.flow
@@ -414,7 +416,8 @@ def open_unit_classroom(record: TrackRecord, unit_id: str, user_email=None, api_
     unit, content = _content_for(record, unit_id)
     session = unit_classroom.existing_session(content)
     if session is None:
-        session = unit_classroom.open_session(unit, content, record.profile, user_email, api_key)
+        session = unit_classroom.open_session(unit, content, record.profile, user_email, api_key,
+                                              weak=weak_spots.collect(record, before_unit_id=unit_id))
         _store(record)
     return session
 
