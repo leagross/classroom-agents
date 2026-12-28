@@ -5,7 +5,7 @@ import { analyzeGoal, draftTrack, listCatalog } from "../../lib/api/track";
 import { getYoutubeKey } from "../../lib/api/youtubeKey";
 import { searchSources } from "../../lib/youtube";
 import { searchReadings } from "../../lib/readings";
-import { readTextFiles } from "../../lib/uploads";
+import { readUploads } from "../../lib/uploads";
 import { searchCatalog } from "../../lib/catalog";
 import usePreviewFlow from "../../hooks/usePreviewFlow";
 import { EMPTY_INTAKE, TRACK_TIME_OPTIONS, isIntakeComplete, missingHint, toProfile } from "../../lib/intake";
@@ -24,6 +24,7 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
   const [notice, setNotice] = useState("");
   const [files, setFiles] = useState([]); // [{title, text}] — the student's own material
   const [fileProblems, setFileProblems] = useState([]);
+  const [fileNotes, setFileNotes] = useState([]);
 
   // Ready courses found for this goal, shown before anything is built.
   const [ready, setReady] = useState(null); // { goal, courses }
@@ -31,9 +32,10 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
   const matches = ready?.goal === goal.trim() ? ready.courses : [];
 
   async function addFiles(fileList) {
-    const { files: read, problems } = await readTextFiles(fileList, files.length);
+    const { files: read, problems, notes } = await readUploads(fileList, files.length);
     setFiles((prev) => [...prev, ...read]);
     setFileProblems(problems);
+    setFileNotes(notes);
   }
 
   // 2.1 analyse, 2.3 research (browser -> YouTube, if a key is set), 2.4-2.5 build.
@@ -108,10 +110,10 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
 
       <div className="trk-uploads">
         <label className="intake-label">
-          חומר משלך <span className="intake-optional">(לא חובה — קבצי טקסט או Markdown)</span>
+          חומר משלך <span className="intake-optional">(לא חובה — קבצי טקסט, Markdown או PDF)</span>
         </label>
         <input
-          type="file" multiple aria-label="העלאת חומר לימוד (קבצי טקסט או Markdown)" accept=".txt,.md,text/plain,text/markdown"
+          type="file" multiple aria-label="העלאת חומר לימוד (קבצי טקסט, Markdown או PDF)" accept=".txt,.md,.pdf,text/plain,text/markdown,application/pdf"
           onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }}
         />
         {files.map((f, i) => (
@@ -122,6 +124,7 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
           </div>
         ))}
         {fileProblems.map((p, i) => <p role="alert" className="setup-error" key={i}>{p}</p>)}
+        {fileNotes.map((n, i) => <p role="status" className="intake-hint" key={i}>{n}</p>)}
       </div>
 
       <CostEstimate minutes={intake.time_budget_minutes} uploads={files.length} />
