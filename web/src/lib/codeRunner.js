@@ -130,7 +130,9 @@ export function runPython(code) {
       finish(e.data, false);
     }
     worker.addEventListener("message", onMessage);
-    worker.onerror = (e) => finish({ ok: false, lines: [], error: e.message || "שגיאה בהרצה" }, true);
+    // The worker could not even start (its files are missing or blocked): say so, instead of a bare browser error.
+    worker.onerror = (e) => finish(
+      { ok: false, lines: [], error: `לא הצלחתי לטעון את סביבת Python. ${e.message || ""}`.trim() }, true);
     worker.postMessage({ id, code });
   });
 }

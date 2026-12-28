@@ -168,6 +168,29 @@ describe("runPython", () => {
   });
 });
 
+describe("runPython when the worker cannot start", () => {
+  it("explains that Python could not be loaded, drops the worker, and tries a fresh one next time", async () => {
+    _resetPythonWorkerForTests();
+    const created = [];
+    vi.stubGlobal("Worker", class extends FakePythonWorker {
+      constructor() {
+        super();
+        created.push(this);
+      }
+    });
+    const promise = runPython("print(1)");
+    created[0].onerror({ message: "importScripts failed" });
+    const result = await promise;
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("לא הצלחתי לטעון את סביבת Python");
+    expect(created[0].terminated).toBe(true);
+
+    runPython("print(2)");
+    expect(created).toHaveLength(2);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("runCode", () => {
   it("routes to the matching runner and refuses an unsupported language without touching Worker", async () => {
     vi.stubGlobal("Worker", class { constructor() { throw new Error("must not be constructed"); } });
