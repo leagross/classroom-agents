@@ -165,7 +165,12 @@ class Usage:
 
     @classmethod
     def from_dict(cls, data) -> "Usage":
-        data = data or {}
+        if isinstance(data, str):  # a JSON column that came back unparsed: read it rather than lose the lesson
+            try:
+                data = json.loads(data)
+            except ValueError:
+                data = None
+        data = data if isinstance(data, dict) else {}
         out = cls(by_model=_parse_rows(data.get("by_model")))
         for kind, models in (data.get("by_kind") or {}).items():
             out.by_kind[str(kind)] = _parse_rows(models)

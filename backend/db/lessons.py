@@ -155,6 +155,7 @@ def load_lesson(lesson_id: str):
             return None
         lesson = dict(row)
         lesson["plan"] = json.loads(lesson["plan"]) if lesson.get("plan") else None
+        lesson["usage"] = json.loads(lesson["usage"]) if lesson.get("usage") else None
         lesson["after_lesson"] = json.loads(lesson["after_lesson"]) if lesson.get("after_lesson") else None
         return lesson
 
