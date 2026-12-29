@@ -13,7 +13,7 @@ export default function NewTrack() {
       <TrackBuilder
         hasApiKey={!!getStoredApiKey()}
         onOpenSettings={() => alert("צריך להזין מפתח Anthropic דרך כפתור 🔑 למעלה")}
-        onDrafted={(record) => { rememberTrack(record.id); navigate(`/courses/${record.id}/plan`); }}
+        onDrafted={(record, notice) => { rememberTrack(record.id); navigate(`/courses/${record.id}/plan`, { state: { notice } }); }}
       />
     </CoursesLayout>
   );

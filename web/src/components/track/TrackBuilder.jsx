@@ -1,11 +1,12 @@
 import CostEstimate from "./CostEstimate";
 import CatalogCards from "./CatalogCards";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { analyzeGoal, draftTrack, listCatalog } from "../../lib/api/track";
 import { getYoutubeKey } from "../../lib/api/youtubeKey";
 import { searchSources } from "../../lib/youtube";
 import { searchReadings } from "../../lib/readings";
 import { readUploads } from "../../lib/uploads";
+import { researchNotice } from "../../lib/researchNotice";
 import { searchCatalog } from "../../lib/catalog";
 import usePreviewFlow from "../../hooks/usePreviewFlow";
 import { EMPTY_INTAKE, TRACK_TIME_OPTIONS, isIntakeComplete, missingHint, toProfile } from "../../lib/intake";
@@ -21,7 +22,7 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
   const [goal, setGoal] = useState("");
   const [intake, setIntake] = useState(EMPTY_INTAKE);
   const [progress, setProgress] = useState("");
-  const [notice, setNotice] = useState("");
+  const research = useRef({ problems: [], videosFound: 0 }); // what the search found, for the notice on the plan
   const [files, setFiles] = useState([]); // [{title, text}] — the student's own material
   const [fileProblems, setFileProblems] = useState([]);
   const [fileNotes, setFileNotes] = useState([]);
@@ -41,7 +42,7 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
   // 2.1 analyse, 2.3 research (browser -> YouTube, if a key is set), 2.4-2.5 build.
   async function buildTrack(g) {
     const profile = toProfile(g, intake);
-    setNotice("");
+    research.current = { problems: [], videosFound: 0 };
     setProgress("מנתח את המטרה...");
     const { sub_topics, prerequisites } = await analyzeGoal(g, profile);
     const sources = [];
@@ -54,11 +55,12 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
     if (key) {
       const videos = await searchSources(sub_topics, key, (i, n, q) => setProgress(`מחפש סרטונים (${i}/${n}): ${q}`));
       sources.push(...videos.sources);
+      research.current.videosFound = videos.sources.length;
       if (videos.error) problems.push(videos.error);
     } else {
-      problems.push("לא הוגדר מפתח YouTube, לכן אין סרטונים");
+      problems.push("לא הוגדר מפתח YouTube (בכפתור 🔑), ולכן המסלול נבנה בלי סרטונים");
     }
-    if (problems.length) setNotice(`${problems.join(". ")}. נבנה עם ${sources.length} מקורות חיצוניים.`);
+    research.current.problems = problems;
     setProgress("בונה ובודק את המסלול...");
     return draftTrack(g, profile, { sources, sub_topics, prerequisites, uploads: files });
   }
@@ -84,7 +86,7 @@ export default function TrackBuilder({ hasApiKey, onOpenSettings, onDrafted }) {
     if (!hasApiKey) { onOpenSettings(); return; }
     setReady(null);
     const record = await run(goal.trim());
-    if (record) onDrafted(record);
+    if (record) onDrafted(record, researchNotice({ ...research.current, track: record.track }));
   }
 
   return (

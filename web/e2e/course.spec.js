@@ -22,6 +22,8 @@ test("a course from goal to a finished unit and an accepted project stage", asyn
   await page.locator(".intake-chip", { hasText: "מתחיל" }).click();
   await page.getByRole("button", { name: "בנה מסלול" }).click();
   await page.waitForURL(/\/courses\/[^/]+\/plan$/);
+  // Why there are no videos is said on the plan itself, not lost when the page changes.
+  await expect(page.getByText("לא הוגדר מפתח YouTube")).toBeVisible();
 
   // Approve the plan, then the project.
   await page.getByRole("button", { name: "אשר מסלול" }).click();
