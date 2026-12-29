@@ -44,8 +44,7 @@ export default function SettingsModal({ open, onClose, onKeyChange }) {
         <p>אפשר לקבל מפתח ב-<a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a></p>
         <input type="password" placeholder="sk-ant-..." value={input} onChange={(e) => setInput(e.target.value)} />
         <div className="modal-row">
-          <button className="btn btn-primary" onClick={save}>שמור</button>
-          <button className="btn btn-ghost" onClick={clear}>מחק</button>
+          <button className="btn btn-ghost" onClick={clear}>מחק מפתח Anthropic</button>
         </div>
         <hr />
         <p>
@@ -63,6 +62,11 @@ export default function SettingsModal({ open, onClose, onKeyChange }) {
         <span className={"key-status " + (hasKey ? "set" : "unset")}>
           {hasKey ? "✓ מפתח מוגדר. אפשר להתחיל שיעור." : "נדרש מפתח כדי להתחיל שיעור."}
         </span>
+        {/* One button at the end saves what is typed in either field: it used to sit under the first
+            field only, so a key pasted in the YouTube field below had no Save next to it. */}
+        <div className="modal-row">
+          <button className="btn btn-primary" onClick={save}>שמור</button>
+        </div>
     </Modal>
   );
 }
