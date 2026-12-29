@@ -1,5 +1,6 @@
 import UsageNote from "./UsageNote";
 import AfterLesson from "./AfterLesson";
+import MessageText from "./MessageText";
 import { useEffect, useRef, useState } from "react";
 import { sendMessageStream } from "../lib/api/chat";
 import useSpeechRecognition from "../hooks/useSpeechRecognition";
@@ -208,7 +209,7 @@ export default function ChatPanel({
             <div className={"msg" + (m.isUser ? " user-bubble" : " agent")} style={!m.isUser ? { background: m.color } : undefined}>
               <div className="msg-name">{m.isUser ? "את/ה" : m.agent}</div>
               {m.imageDataUrl && <img src={m.imageDataUrl} alt="" className="msg-image" />}
-              <div>{m.text}</div>
+              <MessageText text={m.text} isUser={m.isUser} />
             </div>
           </div>
         ))}
@@ -227,7 +228,7 @@ export default function ChatPanel({
             <Avatar name={streaming.name} color={streaming.color} small />
             <div className="msg agent" style={{ background: streaming.color }} ref={streamingElRef}>
               <div className="msg-name">{streaming.name}</div>
-              <div>{streaming.text}</div>
+              <MessageText text={streaming.text} isUser={false} />
             </div>
           </div>
         )}

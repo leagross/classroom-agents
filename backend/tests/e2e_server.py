@@ -46,7 +46,7 @@ LESSON_RULES = [
     (lambda s, p: '"המורה" בכיתה' in s and "שאלת הבדיקה" in p and "אחת מהשתיים" in p,
      f"כל הכבוד, הבנת.\n{UNDERSTOOD_MARKER}"),
     (lambda s, p: '"המורה" בכיתה' in s and "במהלך דיון" not in p and "נושא הדיון" not in p,
-     f"זה ההסבר של המורה.\n{BOARD_MARKER}\n• נקודה מרכזית"),
+     f"זה ההסבר של המורה.\n\n**שלב 1:** חיבור\n- נקודה ראשונה\n- נקודה שנייה\n{BOARD_MARKER}\n• נקודה מרכזית"),
 ]
 
 SCRIPT = [

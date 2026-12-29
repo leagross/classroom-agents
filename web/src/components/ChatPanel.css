@@ -123,3 +123,12 @@
 .input-bar button:disabled { opacity: .35; cursor: not-allowed; }
 
 .after-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 22px; border-bottom: 1px solid var(--border); }
+
+/* Markdown inside a bubble: tight, since the bubble already has its own padding. */
+.user-text { white-space: pre-wrap; }
+.msg-text .st > * { margin: 0 0 8px; }
+.msg-text .st > :last-child { margin-bottom: 0; }
+.msg-text .st ul, .msg-text .st ol { padding-inline-start: 22px; }
+.msg-text .st li { margin-bottom: 3px; }
+.msg-text .st-h { font-size: inherit; font-weight: 800; }
+.msg-text .st-code { background: rgba(0, 0, 0, 0.25); color: inherit; padding: 8px 10px; border-radius: 8px; overflow-x: auto; }

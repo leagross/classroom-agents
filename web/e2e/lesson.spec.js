@@ -60,5 +60,10 @@ test("planned lesson: intake, plan preview, then the teacher teaches with notes 
 
   await expect(page.getByText("זה ההסבר של המורה.").first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("נקודה מרכזית").first()).toBeVisible(); // board notes reach the board
+  // The teacher writes Markdown: it shows as bold steps and a list, not as asterisks in one run of text.
+  const teacher = page.locator(".msg.agent").first();
+  await expect(teacher.locator("b", { hasText: "שלב 1:" })).toBeVisible();
+  await expect(teacher.locator("li")).toHaveCount(2);
+  await expect(page.locator(".chat-messages")).not.toContainText("**");
   expect(problems).toEqual([]);
 });
