@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 
 from agent_calls import MODEL, get_client
 from agents import TRACK_BUILDER_SYSTEM_PROMPT, TRACK_COVERAGE_SYSTEM_PROMPT
-from domain.curriculum import Component, ComponentKind, Course, CurriculumError, Source, Track, Unit
+from domain.curriculum import DEPTHS, Component, ComponentKind, Course, CurriculumError, Source, Track, Unit
 from json_utils import extract_json
 
 log = logging.getLogger("track_builder")
@@ -134,6 +134,18 @@ def _builder_request(ctx: BuildContext, previous: Track | None, issues: list) ->
     return "\n\n".join(parts)
 
 
+def apply_required_depth(track: Track, ctx: BuildContext) -> None:
+    """Every unit is written at the depth the student asked for. The builder was asked to choose
+    one per unit and often picked "practical" for an expert track, which the coverage reviewer
+    then flagged round after round; and the reading is written from this field, so a wrong
+    one meant shallower material than requested."""
+    depth = ctx.scope.get("depth")
+    if depth in DEPTHS:
+        for course in track.courses:
+            for unit in course.units:
+                unit.depth = depth
+
+
 def build_track(ctx: BuildContext, previous: Track | None = None, issues: list | None = None) -> Track:
     request = _builder_request(ctx, previous, issues or [])
     last_error = None
@@ -145,7 +157,9 @@ def build_track(ctx: BuildContext, previous: Track | None = None, issues: list |
             messages=[{"role": "user", "content": content}])
         raw = "".join(b.text for b in response.content if b.type == "text").strip()
         try:
-            return track_from_dict(extract_json(raw))
+            track = track_from_dict(extract_json(raw))
+            apply_required_depth(track, ctx)
+            return track
         except (json.JSONDecodeError, ValueError, TypeError, AttributeError, CurriculumError) as e:
             last_error = e
             log.warning("[build_track] unusable reply (%s), stop_reason=%s", e, response.stop_reason, extra={"raw": raw[:300]})
@@ -218,22 +232,45 @@ def review_coverage(track: Track, ctx: BuildContext) -> list:
     raise TrackBuildError("מבקר הכיסוי לא החזיר תשובה תקינה")
 
 
+# An opinion, not a rule: when the rounds run out with only this reviewer still unhappy, the student
+# is shown the plan with its remarks, to approve or to change, instead of being given nothing.
+review_coverage.advisory = True
+
+
 def default_reviewers():
     return [review_timing, make_link_reviewer(), review_coverage]
 
 
 # ---- the loop ------------------------------------------------------------
 
+def _review(reviewers, track, ctx):
+    """(hard issues, advisory remarks): a reviewer marked `advisory` gives opinions, not rules."""
+    hard, advisory = [], []
+    for review in reviewers:
+        (advisory if getattr(review, "advisory", False) else hard).extend(review(track, ctx))
+    return hard, advisory
+
+
 def build_reviewed_track(
     ctx: BuildContext, reviewers=None, previous: Track | None = None, issues: list | None = None
 ) -> Track:
     """`previous` and `issues` start a revision of an existing track (for
-    example the student's rejection reason) instead of a fresh build."""
+    example the student's rejection reason) instead of a fresh build.
+
+    Time, links and files are checked as rules: a track that breaks one is never returned. The
+    coverage reviewer's remarks are fed back like the rest, but if they are all that is left after
+    the last round the track is returned with them in `track.notes`: a plan with a stated
+    reservation can still be approved or changed, and three rounds of model calls ending in nothing
+    cannot."""
     reviewers = reviewers if reviewers is not None else default_reviewers()
     track, issues = previous, list(issues or [])
-    for _ in range(MAX_ROUNDS):
+    for round_number in range(MAX_ROUNDS):
         track = build_track(ctx, previous=track, issues=issues)
-        issues = [i for review in reviewers for i in review(track, ctx)]
+        hard, advisory = _review(reviewers, track, ctx)
+        issues = hard + advisory
         if not issues:
+            return track
+        if not hard and round_number == MAX_ROUNDS - 1:
+            track.notes = advisory
             return track
     raise TrackBuildError("המסלול עדיין לא עומד בבדיקות אחרי כל הסבבים", issues)

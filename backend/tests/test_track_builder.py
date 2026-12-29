@@ -104,3 +104,63 @@ def test_outline_shows_components_so_reviewers_can_see_what_is_taught():
     text = outline(track_from_dict(track_json()))
     assert "reading: קריאה" in text and "quiz: בוחן" in text
     assert "נושא הדיון: מבוא" in text
+
+
+# ---- depth, and a reviewer that only gives an opinion --------------------------------
+
+def advisory(*remarks_by_round):
+    """A reviewer of the coverage kind: says what it says each round, and counts the rounds."""
+    rounds = iter(remarks_by_round)
+    review = lambda track, ctx: list(next(rounds, remarks_by_round[-1]))  # noqa: E731
+    review.advisory = True
+    return review
+
+
+def test_units_are_written_at_the_depth_the_student_asked_for():
+    from track_builder import apply_required_depth
+    t = track_from_dict(track_json())  # the builder's own choice: "practical"
+    assert t.courses[0].units[0].depth == "practical"
+    apply_required_depth(t, BuildContext(goal="ל", sub_topics=[], scope={"total_minutes": 35, "depth": "expert"}))
+    assert t.courses[0].units[0].depth == "expert"
+    apply_required_depth(t, BuildContext(goal="ל", sub_topics=[], scope={"total_minutes": 35}))  # none asked: untouched
+    assert t.courses[0].units[0].depth == "expert"
+
+
+def test_build_track_applies_the_requested_depth(fake_anthropic):
+    fake_anthropic([builder(json.dumps(track_json()))])
+    t = build_track(BuildContext(goal="ל", sub_topics=["מבוא"], scope={"total_minutes": 35, "depth": "expert"}, sources=SRC))
+    assert [u.depth for c in t.courses for u in c.units] == ["expert"]
+
+
+def test_the_coverage_reviewer_is_advisory_and_timing_and_links_are_not():
+    from track_builder import review_coverage
+    assert review_coverage.advisory is True
+    assert not getattr(review_timing, "advisory", False)
+    assert not getattr(make_link_reviewer(lambda u: True), "advisory", False)
+
+
+def test_remarks_that_never_go_away_are_returned_with_the_track_not_instead_of_it(fake_anthropic):
+    client = fake_anthropic([builder(*[json.dumps(track_json())] * 3)])
+    t = build_reviewed_track(ctx(35), [review_timing, advisory(["יחידה u1 צפופה מדי"])])
+    assert t.notes == ["יחידה u1 צפופה מדי"] and t.minutes == 35
+    assert len([c for c in client.messages.calls if "בונה מסלולי" in c["system"]]) == 3  # it did try three times
+
+
+def test_remarks_that_are_fixed_leave_no_notes(fake_anthropic):
+    client = fake_anthropic([builder(*[json.dumps(track_json())] * 3)])
+    t = build_reviewed_track(ctx(35), [review_timing, advisory(["צפוף"], [])])
+    assert t.notes == []
+    assert len([c for c in client.messages.calls if "בונה מסלולי" in c["system"]]) == 2
+
+
+def test_a_broken_rule_still_stops_the_build_whatever_the_advisory_reviewer_says(fake_anthropic):
+    fake_anthropic([builder(*[json.dumps(track_json(minutes=90))] * 3)])
+    with pytest.raises(TrackBuildError) as e:
+        build_reviewed_track(ctx(35), [review_timing, advisory([])])
+    assert any("ארוך" in i for i in e.value.issues)
+
+
+def test_a_rule_broken_in_the_last_round_is_not_hidden_by_notes(fake_anthropic):
+    fake_anthropic([builder(json.dumps(track_json()), json.dumps(track_json()), json.dumps(track_json(minutes=90)))])
+    with pytest.raises(TrackBuildError):
+        build_reviewed_track(ctx(35), [review_timing, advisory(["צפוף"])])

@@ -45,6 +45,7 @@ class TrackRecord:
         self.uploads = uploads or []  # [{"id", "title", "text"}] — the student's own material
         self.work: ProjectWork | None = None  # the student doing the project
         self.content: dict = {}  # unit_id -> written material and quiz (answers stay server-side)
+        self.review_notes: list = []  # what the automatic reviewers still said about the drafted plan
         self.last_edit: dict | None = None  # what the latest edit changed, for the screen
         self.catalog_id: str | None = None  # set while this course is shared in the catalog
         self.unshared = False  # the owner took it out of the catalog; don't put it back by itself
@@ -67,6 +68,7 @@ class TrackRecord:
             "uploads": [{"id": u["id"], "title": u["title"], "chars": len(u["text"])} for u in self.uploads],
             "work": self.work.to_dict() if self.work else None,
             "last_edit": self.last_edit,
+            "review_notes": self.review_notes,
             "progress": progress(self),
             "catalog_id": self.catalog_id,
             "from_catalog": self.from_catalog,
@@ -90,6 +92,7 @@ class TrackRecord:
         record = cls(d["id"], user_email, flow, d.get("profile"), d.get("uploads"))
         record.work = ProjectWork.from_dict(d["work"]) if d.get("work") else None
         record.last_edit = d.get("last_edit")
+        record.review_notes = d.get("review_notes") or []
         record.catalog_id = d.get("catalog_id")
         record.from_catalog = bool(d.get("from_catalog"))
         record.unshared = bool(d.get("unshared"))
@@ -274,6 +277,7 @@ def _draft_into(record, flow, goal, profile, sources, api_key, reviewers, sub_to
     flow.sources_unavailable = not flow.sources
     flow.transition_to(SyllabusState.BUILDING_SYLLABUS)
     flow.track = build_reviewed_track(_context(record, profile, api_key), reviewers)  # 2.4
+    record.review_notes = list(flow.track.notes)
     flow.transition_to(SyllabusState.AWAITING_APPROVAL)  # 2.5
     _store(record)
     return record
@@ -303,6 +307,7 @@ def edit(record: TrackRecord, instruction: str, profile, api_key=None, reviewers
         raise InvalidStateTransitionError(f"SyllabusFlow: the track can't be edited in {flow.state}")
     result = edit_track(_context(record, profile, api_key), flow.track, instruction, reviewers)
     flow.apply_track_edit(result.track, instruction)
+    record.review_notes = []  # an edit only succeeds when every reviewer is satisfied
     record.from_catalog = False  # changed, so it is a course of its own now
     for unit_id in result.touched_ids:
         record.content.pop(unit_id, None)  # written for a unit that no longer reads the same

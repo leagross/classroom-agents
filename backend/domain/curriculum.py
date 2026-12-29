@@ -132,6 +132,9 @@ class Track:
     courses: list = field(default_factory=list)
     requires: dict = field(default_factory=dict)
     version: int = 1
+    # What an advisory reviewer still raised when the rounds ran out: shown to the student,
+    # not part of the plan itself (track_to_dict leaves it out).
+    notes: list = field(default_factory=list)
 
     @property
     def minutes(self) -> int:

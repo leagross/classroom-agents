@@ -156,3 +156,20 @@ def test_analysis_failure_logs_what_the_model_said(fake_anthropic, caplog):
     with pytest.raises(TrackBuildError):
         track_service.analyze_goal("מטרה", LearnerProfile.from_dict({**PROFILE, "topic": "x"}), "k")
     assert any("אני לא יכול לעזור" in getattr(r, "raw", "") for r in caplog.records)
+
+
+def test_a_draft_the_coverage_reviewer_still_dislikes_is_returned_with_its_remarks(client, fake_anthropic):
+    complaint = "יחידה u1 מכסה יותר מדי נושאים בקריאה אחת"
+    fake_anthropic([ANALYSIS, builder(*[json.dumps(track_json())] * 3),
+                    (lambda s, p: "מבקר כיסוי" in s, json.dumps({"issues": [complaint]}))])
+    r = client.post("/api/track/draft", headers={"X-Anthropic-Key": "k"},
+                    json={"goal": "ללמוד", "profile": PROFILE, "sources": SRC})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["state"] == "awaiting_approval" and body["review_notes"] == [complaint]
+    restored = track_service.TrackRecord.from_dict(track_service.TRACKS[body["id"]].to_storage(), None)
+    assert restored.review_notes == [complaint]  # still there after the plan is stored and read back
+
+
+def test_a_clean_draft_has_no_remarks(client, fake_anthropic):
+    assert draft(client, fake_anthropic, json.dumps(track_json())).json()["review_notes"] == []

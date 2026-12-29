@@ -151,6 +151,17 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
 
       {notice && <p className="trk-note">{notice}</p>}
 
+      {!approved && record.review_notes?.length > 0 && (
+        <section className="trk-note trk-remarks" aria-label="הערות הבודק האוטומטי">
+          <b>הבודק האוטומטי עדיין מעיר על המסלול</b>
+          <ul>{record.review_notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+          <span>
+            התיקון האוטומטי לא הצליח אחרי כמה סבבים, לרוב כי הנושאים רבים מהזמן שהקצית. אפשר לאשר כמו שהוא,
+            או ללחוץ "רוצה לשנות" ולבקש למשל לפצל יחידה, להוסיף זמן או להוריד נושא.
+          </span>
+        </section>
+      )}
+
       {record.last_edit && <EditSummary edit={record.last_edit} request={record.feedback} />}
 
       <ol className="trk-courses">
