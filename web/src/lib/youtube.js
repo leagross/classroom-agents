@@ -37,6 +37,27 @@ export function pickVideos(videos, taken = new Set(), limit = PER_TOPIC) {
   return out;
 }
 
+const VIDEO_ID = /^[\w-]{11}$/;
+
+/** The video id in a YouTube link (watch, youtu.be, embed, shorts, live), or null for anything else. */
+export function youtubeId(url) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:") return null;
+  const host = u.hostname.replace(/^(www|m)\./, "");
+  let id = null;
+  if (host === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+  else if (host === "youtube.com") {
+    const [, kind, rest] = u.pathname.split("/");
+    id = kind === "watch" ? u.searchParams.get("v") : ["embed", "shorts", "live", "v"].includes(kind) ? rest : null;
+  }
+  return id && VIDEO_ID.test(id) ? id : null;
+}
+
 export function toSource(v) {
   const views = v.views ? `, ${v.views.toLocaleString("he-IL")} צפיות` : "";
   return { url: `https://www.youtube.com/watch?v=${v.id}`, title: `${v.title} — ${v.channel} (${v.minutes} דק׳${views})` };

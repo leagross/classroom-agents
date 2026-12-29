@@ -20,3 +20,11 @@
 .disc-name { font-size: 12px; font-weight: 700; color: var(--muted); }
 .disc-form { display: flex; gap: 8px; align-items: flex-end; }
 .disc-form textarea { flex: 1; border: 1.5px solid var(--border); border-radius: 12px; padding: 8px; font: inherit; resize: vertical; }
+.ve-wrap { display: flex; flex-direction: column; gap: 6px; max-width: 720px; }
+.ve { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #0f172a; }
+.ve iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.ve-play { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; color: #fff; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; font: inherit; }
+.ve-icon { width: 64px; height: 64px; border-radius: 50%; background: #dc2626; display: grid; place-items: center; font-size: 26px; }
+.ve-play:hover .ve-icon { filter: brightness(1.12); }
+.ve-title { font-weight: 600; text-align: center; max-width: 90%; }

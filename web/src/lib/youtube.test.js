@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDuration, pickVideos, toSource } from "./youtube";
+import { parseDuration, pickVideos, toSource, youtubeId } from "./youtube";
 
 describe("parseDuration", () => {
   it.each([["PT1H2M30S", 63], ["PT45M", 45], ["PT30S", 1], ["PT0S", 0], ["", 0], ["garbage", 0]])("%s -> %s", (iso, min) => {
@@ -24,5 +24,22 @@ describe("toSource", () => {
     expect(s.url).toBe("https://www.youtube.com/watch?v=abc");
     expect(s.title).toContain("הרצאה");
     expect(s.title).toContain("12 דק׳");
+  });
+});
+
+describe("youtubeId", () => {
+  const ID = "dQw4w9WgXcQ";
+  it("finds the id however the link is written", () => {
+    for (const url of [
+      `https://www.youtube.com/watch?v=${ID}&t=42s`, `https://youtube.com/watch?v=${ID}`, `https://m.youtube.com/watch?v=${ID}`,
+      `https://youtu.be/${ID}?si=abc`, `https://www.youtube.com/embed/${ID}`, `https://www.youtube.com/shorts/${ID}`,
+    ]) expect(youtubeId(url), url).toBe(ID);
+  });
+  it("is null for anything that is not a single video, and for links that could smuggle something else in", () => {
+    for (const url of [
+      "https://www.youtube.com/playlist?list=PL123", "https://www.youtube.com/@channel", "https://example.com/watch?v=dQw4w9WgXcQ",
+      "http://www.youtube.com/watch?v=dQw4w9WgXcQ", "https://www.youtube.com.evil.com/watch?v=dQw4w9WgXcQ",
+      "https://www.youtube.com/watch?v=short", 'https://www.youtube.com/watch?v=dQw4w9WgXc"onload="x', "not a url", "",
+    ]) expect(youtubeId(url), url).toBeNull();
   });
 });

@@ -3,6 +3,8 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import usePageTitle from "../../hooks/usePageTitle";
 import CoursesLayout from "../../components/track/CoursesLayout";
 import CourseNav from "../../components/track/CourseNav";
+import VideoEmbed from "../../components/track/VideoEmbed";
+import { youtubeId } from "../../lib/youtube";
 import EnterClassroom from "../../components/track/EnterClassroom";
 import Discussion from "../../components/track/Discussion";
 import Quiz from "../../components/track/Quiz";
@@ -88,7 +90,9 @@ export default function UnitPage() {
                   <SimpleText text={c.reading.text} />
                 </>
               )}
-              {c.url && <a href={c.url} target="_blank" rel="noreferrer noopener">{c.url}</a>}
+              {c.url && (youtubeId(c.url)
+                ? <VideoEmbed url={c.url} title={c.title} />
+                : <a href={c.url} target="_blank" rel="noreferrer noopener">{c.url}</a>)}
               {c.brief && <SimpleText text={c.brief} />}
             </section>
           ))}
