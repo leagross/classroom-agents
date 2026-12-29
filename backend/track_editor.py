@@ -153,7 +153,7 @@ def edit_track(ctx: BuildContext, track: Track, instruction: str, reviewers=None
     reviewers = reviewers if reviewers is not None else track_builder.default_reviewers()
     work = copy.deepcopy(track)
     issues, summary = [], ""
-    for _ in range(MAX_ROUNDS):
+    for round_number in range(MAX_ROUNDS):
         summary, operations = _propose(ctx, work, instruction, issues)
         candidate = copy.deepcopy(work)
         try:
@@ -163,8 +163,12 @@ def edit_track(ctx: BuildContext, track: Track, instruction: str, reviewers=None
             issues = [f"הפעולות האחרונות לא הוחלו: {e}"]
             continue  # `work` is unchanged; ask again against the same state
         work = candidate
-        issues = [i for review in reviewers for i in review(work, ctx)]
-        if not issues:
+        hard, advisory = track_builder.run_reviewers(reviewers, work, ctx)
+        issues = hard + advisory
+        # The same rule as a first build: rules stop an edit, but if only the coverage reviewer's
+        # opinion is left after the last round, the edited plan is returned with its remarks.
+        if not issues or (not hard and round_number == MAX_ROUNDS - 1):
+            work.notes = advisory
             work.version = track.version + 1
             added, removed, replaced, unchanged = diff(track, work)
             before, after = _unit_dicts(track), _unit_dicts(work)

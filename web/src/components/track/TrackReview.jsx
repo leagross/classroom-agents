@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { KIND, formatMinutes } from "../../lib/trackView";
 import { Link } from "react-router-dom";
+import { DEPTH_OPTIONS } from "../../lib/intake";
 import "./TrackReview.css";
 
 function Unit({ unit, index, uploads, onOpen }) {
@@ -122,7 +123,9 @@ function Project({ record, busy, onBuild, onApprove }) {
   );
 }
 
-export default function TrackReview({ record, busy, error, notice, onApprove, onRevise, onBuildProject, onApproveProject, onCancel }) {
+const DEPTH_LABEL = Object.fromEntries(DEPTH_OPTIONS.map((o) => [o.value, o.label]));
+
+export default function TrackReview({ record, busy, error, notice, onApprove, onRevise, onAdvice, onBuildProject, onApproveProject, onCancel }) {
   const [changing, setChanging] = useState(false);
   const [feedback, setFeedback] = useState("");
   const { track } = record;
@@ -155,10 +158,35 @@ export default function TrackReview({ record, busy, error, notice, onApprove, on
         <section className="trk-note trk-remarks" aria-label="הערות הבודק האוטומטי">
           <b>הבודק האוטומטי עדיין מעיר על המסלול</b>
           <ul>{record.review_notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
-          <span>
-            התיקון האוטומטי לא הצליח אחרי כמה סבבים, לרוב כי הנושאים רבים מהזמן שהקצית. אפשר לאשר כמו שהוא,
-            או ללחוץ "רוצה לשנות" ולבקש למשל לפצל יחידה, להוסיף זמן או להוריד נושא.
-          </span>
+          {record.advice ? (
+            <>
+              <p>{record.advice.diagnosis}</p>
+              <p><b>איך להמשיך?</b></p>
+              <div className="trk-options">
+                {record.advice.options.map((o, i) => (
+                  <button key={i} type="button" className="trk-option" disabled={busy} onClick={() => onAdvice(i)}>
+                    <b>{o.label}</b>
+                    <span>{o.effect}</span>
+                    {(o.total_minutes || o.depth) && (
+                      <span className="trk-option-change">
+                        {o.total_minutes ? `תקציב חדש: ${formatMinutes(o.total_minutes)}. ` : ""}
+                        {o.depth ? `עומק חדש: ${DEPTH_LABEL[o.depth]}.` : ""}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <span>
+                אפשר גם לאשר את המסלול כמו שהוא, או ללחוץ "רוצה לשנות" ולבקש משהו אחר.
+                {busy && " מעדכן את המסלול, זה יכול לקחת כמה דקות."}
+              </span>
+            </>
+          ) : (
+            <span>
+              התיקון האוטומטי לא הצליח אחרי כמה סבבים, לרוב כי הנושאים רבים מהזמן שהקצית. אפשר לאשר כמו שהוא,
+              או ללחוץ "רוצה לשנות" ולבקש למשל לפצל יחידה, להוסיף זמן או להוריד נושא.
+            </span>
+          )}
         </section>
       )}
 

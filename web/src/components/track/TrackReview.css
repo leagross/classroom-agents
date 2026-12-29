@@ -49,3 +49,10 @@
 .cost-estimate p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .trk-remarks { display: flex; flex-direction: column; gap: 6px; background: #fffbeb; border-color: #f59e0b; }
 .trk-remarks ul { margin: 0; padding-inline-start: 20px; }
+.trk-options { display: flex; flex-direction: column; gap: 8px; }
+.trk-option { display: flex; flex-direction: column; gap: 2px; text-align: start; width: 100%; padding: 10px 14px; font: inherit;
+  background: #fff; border: 1.5px solid #f59e0b; border-radius: 10px; cursor: pointer; }
+.trk-option:hover:not(:disabled) { background: #fef3c7; }
+.trk-option:disabled { opacity: 0.6; cursor: progress; }
+.trk-option span { font-size: 13px; color: var(--muted); }
+.trk-option .trk-option-change { color: #92400e; font-weight: 600; }

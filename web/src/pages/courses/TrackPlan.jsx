@@ -4,7 +4,7 @@ import usePageTitle from "../../hooks/usePageTitle";
 import CoursesLayout from "../../components/track/CoursesLayout";
 import TrackReview from "../../components/track/TrackReview";
 import useTrackRecord from "../../hooks/useTrackRecord";
-import { approveProject, approveTrack, defineProject, editTrack } from "../../lib/api/track";
+import { applyAdvice, approveProject, approveTrack, defineProject, editTrack } from "../../lib/api/track";
 
 /** The plan as a page of its own: review, change, approve, set the project. */
 export default function TrackPlan() {
@@ -39,6 +39,7 @@ export default function TrackPlan() {
           record={record} busy={busy} error={error}
           onApprove={() => act(() => approveTrack(id))}
           onRevise={(feedback) => act(() => editTrack(id, feedback))}
+          onAdvice={(index) => act(() => applyAdvice(id, index))}
           onBuildProject={(feedback) => act(() => defineProject(id, feedback))}
           onApproveProject={() => act(() => approveProject(id))}
           onCancel={() => navigate("/courses")}

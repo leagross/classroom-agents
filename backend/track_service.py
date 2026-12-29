@@ -14,6 +14,7 @@ import uuid
 import db
 from agent_calls import MODEL, get_client
 from agents import GOAL_ANALYSIS_SYSTEM_PROMPT
+from domain.learner import LearnerProfile
 from domain.phases.syllabus import SyllabusFlow, SyllabusState
 from domain.state_machine import InvalidStateTransitionError
 from json_utils import extract_json
@@ -23,13 +24,14 @@ from track_editor import edit_track
 import unit_classroom
 import weak_spots
 from upload_slices import outline
+from track_advisor import advise
 import unit_discussion
 from upload_check import NotTextError, require_text  # noqa: F401 — NotTextError is re-exported for the routes
 import usage
 from usage import Usage
 from unit_content import build_unit_content, grade_quiz, public_view
 from project_review import review_submission
-from track_builder import BuildContext, TrackBuildError, build_reviewed_track, track_from_dict, track_to_dict
+from track_builder import BuildContext, TrackBuildError, apply_required_depth, build_reviewed_track, track_from_dict, track_to_dict
 
 log = logging.getLogger("track_service")
 
@@ -45,6 +47,7 @@ class TrackRecord:
         self.uploads = uploads or []  # [{"id", "title", "text"}] — the student's own material
         self.work: ProjectWork | None = None  # the student doing the project
         self.content: dict = {}  # unit_id -> written material and quiz (answers stay server-side)
+        self.advice: dict | None = None  # what the advisor proposed for those remarks: {diagnosis, options}
         self.review_notes: list = []  # what the automatic reviewers still said about the drafted plan
         self.last_edit: dict | None = None  # what the latest edit changed, for the screen
         self.catalog_id: str | None = None  # set while this course is shared in the catalog
@@ -69,6 +72,7 @@ class TrackRecord:
             "work": self.work.to_dict() if self.work else None,
             "last_edit": self.last_edit,
             "review_notes": self.review_notes,
+            "advice": self.advice,
             "progress": progress(self),
             "catalog_id": self.catalog_id,
             "from_catalog": self.from_catalog,
@@ -93,6 +97,7 @@ class TrackRecord:
         record.work = ProjectWork.from_dict(d["work"]) if d.get("work") else None
         record.last_edit = d.get("last_edit")
         record.review_notes = d.get("review_notes") or []
+        record.advice = d.get("advice")
         record.catalog_id = d.get("catalog_id")
         record.from_catalog = bool(d.get("from_catalog"))
         record.unshared = bool(d.get("unshared"))
@@ -278,6 +283,7 @@ def _draft_into(record, flow, goal, profile, sources, api_key, reviewers, sub_to
     flow.transition_to(SyllabusState.BUILDING_SYLLABUS)
     flow.track = build_reviewed_track(_context(record, profile, api_key), reviewers)  # 2.4
     record.review_notes = list(flow.track.notes)
+    record.advice = advise(_context(record, profile, api_key), flow.track, record.review_notes) if record.review_notes else None
     flow.transition_to(SyllabusState.AWAITING_APPROVAL)  # 2.5
     _store(record)
     return record
@@ -307,7 +313,9 @@ def edit(record: TrackRecord, instruction: str, profile, api_key=None, reviewers
         raise InvalidStateTransitionError(f"SyllabusFlow: the track can't be edited in {flow.state}")
     result = edit_track(_context(record, profile, api_key), flow.track, instruction, reviewers)
     flow.apply_track_edit(result.track, instruction)
-    record.review_notes = []  # an edit only succeeds when every reviewer is satisfied
+    record.review_notes = list(result.track.notes)  # what the coverage reviewer still says, if anything
+    record.advice = (advise(_context(record, profile, api_key), flow.track, record.review_notes)
+                     if record.review_notes else None)
     record.from_catalog = False  # changed, so it is a course of its own now
     for unit_id in result.touched_ids:
         record.content.pop(unit_id, None)  # written for a unit that no longer reads the same
@@ -321,6 +329,37 @@ def edit(record: TrackRecord, instruction: str, profile, api_key=None, reviewers
         "project_reset": project_reset,
     }
     _store(record)
+    return record
+
+
+@_costs_money
+def apply_advice(record: TrackRecord, index: int, api_key=None) -> TrackRecord:
+    """Carry out one of the advisor's options: an edit, with the new time budget or depth the option
+    carries. If the edit does not go through, the budget and depth go back to what they were."""
+    options = (record.advice or {}).get("options") or []
+    if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(options):
+        raise ValueError("האפשרות הזו כבר לא זמינה")
+    option = options[index]
+    flow = record.flow
+    if option.get("depth") and record.content:
+        raise ProjectWorkError("אי אפשר לשנות עומק אחרי שהתחלת ללמוד ביחידות")
+    before = (dict(record.profile), dict(flow.scope))
+    profile = dict(record.profile)
+    if "total_minutes" in option:
+        profile["time_budget_minutes"] = option["total_minutes"]
+        flow.scope["total_minutes"] = option["total_minutes"]
+    if option.get("depth"):
+        profile["target_depth"] = option["depth"]
+        flow.scope["depth"] = option["depth"]
+    record.profile = profile
+    try:
+        edit(record, option["instruction"], LearnerProfile.from_dict(profile), api_key)
+        if option.get("depth"):
+            apply_required_depth(flow.track, _context(record, None, api_key))
+            _store(record)
+    except Exception:
+        record.profile, flow.scope = before
+        raise
     return record
 
 

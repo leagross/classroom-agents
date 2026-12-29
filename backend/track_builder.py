@@ -243,7 +243,7 @@ def default_reviewers():
 
 # ---- the loop ------------------------------------------------------------
 
-def _review(reviewers, track, ctx):
+def run_reviewers(reviewers, track, ctx):
     """(hard issues, advisory remarks): a reviewer marked `advisory` gives opinions, not rules."""
     hard, advisory = [], []
     for review in reviewers:
@@ -266,7 +266,7 @@ def build_reviewed_track(
     track, issues = previous, list(issues or [])
     for round_number in range(MAX_ROUNDS):
         track = build_track(ctx, previous=track, issues=issues)
-        hard, advisory = _review(reviewers, track, ctx)
+        hard, advisory = run_reviewers(reviewers, track, ctx)
         issues = hard + advisory
         if not issues:
             return track

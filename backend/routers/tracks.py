@@ -237,6 +237,20 @@ def open_track_classroom(track_id: str, unit_id: str, request: Request,
     return _unit_call(track_id, unit_id, request, open_it)
 
 
+@router.post("/api/track/{track_id}/advice/{index}", dependencies=[HEAVY_CALL])
+def apply_track_advice(track_id: str, index: int, request: Request, x_anthropic_key: str | None = ApiKey):
+    """The student picked one of the advisor's options for the plan."""
+    record = _track_or_404(track_id, request)
+    try:
+        return track_service.apply_advice(record, index, x_anthropic_key).to_dict()
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except (InvalidStateTransitionError, ProjectWorkError) as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except TrackBuildError as e:
+        raise _track_error(e)
+
+
 @router.get("/api/track/{track_id}/weak-spots")
 def get_weak_spots(track_id: str, request: Request):
     """What the student has not got right yet, across the whole track."""

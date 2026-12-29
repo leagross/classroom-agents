@@ -115,3 +115,7 @@ export const dismissReports = (entryId) =>
 
 /** What the student has not got right yet, across the whole track: [{unit_id, unit_title, kind, label, text}]. */
 export const getWeakSpots = (id) => call(`/api/track/${id}/weak-spots`, {}, "טעינת נקודות החיזוק נכשלה");
+
+/** Carry out one of the advisor's options for the plan (an edit, maybe with a new time budget or depth). */
+export const applyAdvice = (id, index) =>
+  call(`/api/track/${id}/advice/${index}`, { method: "POST", headers: authHeaders() }, "ביצוע האפשרות נכשל");
