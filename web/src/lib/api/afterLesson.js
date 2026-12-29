@@ -3,7 +3,7 @@ import { API_BASE, authHeaders } from "./client";
 async function call(path, options) {
   const res = await fetch(API_BASE + path, options);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "משהו השתבש. נסה שוב.");
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `משהו השתבש. נסה שוב. (קוד ${res.status})`);
   return data.after; // null until the stages are opened
 }
 

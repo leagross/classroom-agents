@@ -7,11 +7,13 @@ async function call(path, options, fallback) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const d = data.detail;
-    if (d && typeof d === "object") {
+    if (d && typeof d === "object" && !Array.isArray(d)) {
       const issues = (d.issues || []).map((i) => "• " + i).join("\n");
-      throw new Error([d.message, issues].filter(Boolean).join("\n"));
+      const text = [d.message, issues].filter(Boolean).join("\n");
+      if (text) throw new Error(text);
     }
-    throw new Error(d || fallback);
+    // No message from the server at all (a crash, a proxy): say at least which status came back.
+    throw new Error(typeof d === "string" && d ? d : `${fallback} (קוד ${res.status})`);
   }
   return data;
 }

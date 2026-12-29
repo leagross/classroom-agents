@@ -1,5 +1,6 @@
 """FastAPI backend for the virtual classroom of agents."""
 
+import logging
 import os
 
 import anthropic
@@ -52,6 +53,42 @@ def _missing_api_key_handler(request: Request, exc: MissingApiKeyError):
 @app.exception_handler(anthropic.AuthenticationError)
 def _invalid_api_key_handler(request: Request, exc: anthropic.AuthenticationError):
     return JSONResponse(status_code=401, content={"detail": API_KEY_INVALID_DETAIL})
+
+
+log = logging.getLogger("main")
+MAX_PROVIDER_MESSAGE = 300
+
+
+@app.exception_handler(anthropic.APIStatusError)
+def _provider_error_handler(request: Request, exc: anthropic.APIStatusError):
+    """What Anthropic refused, in words, instead of a bare 500: a rate limit, an
+    overloaded service and an account problem (credit, permission, unknown model) each
+    need a different thing from the student, and the message names which."""
+    status = exc.status_code
+    message = str(getattr(exc, "message", "") or "")[:MAX_PROVIDER_MESSAGE]
+    log.warning("[anthropic] refused the request: %s %s", status, message)
+    if status == 429:
+        return JSONResponse(status_code=429, content={
+            "detail": "Anthropic מגבילה כרגע את קצב הבקשות של המפתח שלך. חכה דקה ונסה שוב."})
+    if status >= 500:
+        return JSONResponse(status_code=502, content={
+            "detail": f"השירות של Anthropic עמוס או לא זמין כרגע ({status}). נסה שוב בעוד רגע."})
+    return JSONResponse(status_code=502, content={
+        "detail": f"Anthropic דחתה את הבקשה ({status}): {message or 'בלי פירוט'}"})
+
+
+@app.exception_handler(anthropic.APIConnectionError)
+def _provider_unreachable_handler(request: Request, exc: anthropic.APIConnectionError):
+    log.warning("[anthropic] could not be reached: %r", exc)
+    return JSONResponse(status_code=502, content={"detail": "לא הצלחתי להתחבר ל-Anthropic. נסה שוב בעוד רגע."})
+
+
+@app.exception_handler(Exception)
+def _unexpected_error_handler(request: Request, exc: Exception):
+    """Anything else is a bug here. The answer is still JSON the screen can show, and the
+    server re-raises after this, so the traceback reaches the logs as before."""
+    return JSONResponse(status_code=500, content={
+        "detail": "משהו השתבש בשרת. נסה שוב; אם זה חוזר, שלח את השעה המדויקת כדי שאמצא את השגיאה בלוגים."})
 
 
 for router in (sessions_router, chat_router, after_lesson_router, catalog_router, syllabi_router, tracks_router, slack_bot.router):
